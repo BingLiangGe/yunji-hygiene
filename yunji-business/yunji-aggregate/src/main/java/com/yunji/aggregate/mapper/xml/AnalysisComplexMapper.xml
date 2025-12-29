@@ -1,0 +1,487 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.yunji.aggregate.mapper.IAnalysisComplexMapper">
+    <select id="salesStats" resultType="com.yunji.aggregate.model.vo.analysis.SaleTrendVO"
+            parameterType="com.yunji.aggregate.model.dto.stock.StatisticsDataParam">
+        SELECT DATE_FORMAT(o.pay_time,#{sqlDateFormat}) AS date, IFNULL(SUM(ord.payable_amount),0) AS orderAmount,
+        IFNULL(COUNT(o.order_id),0) AS orderNums FROM t_order o, t_order_detail ord WHERE o.order_status = 2 and
+        o.order_id = ord.order_id and o.refund = 0
+        <if test="typeCode != null and typeCode!=''">AND o.container_type = #{typeCode}</if>
+        <if test="startTime != null">AND o.pay_time &gt;= #{startTime}</if>
+        <if test="endTime != null">AND o.pay_time &lt;= #{endTime}</if>
+        <if test="cooperateWay != null">
+            AND exists(select 1 from s_agent_user au where au.id = o.agent_id AND au.cooperate_way = #{cooperateWay})
+        </if>
+        <if test="productType != null">AND ord.product_type = #{productType}</if>
+        <if test="agentIds != null and agentIds.length > 0">AND o.agent_id IN
+            <foreach collection="agentIds" item="agentId" open="(" close=")" separator=",">
+                #{agentId}
+            </foreach>
+        </if>
+        <if test="siteIds != null and siteIds.length > 0">AND o.site_id IN
+            <foreach collection="siteIds" item="siteId" open="(" close=")" separator=",">
+                #{siteId}
+            </foreach>
+        </if>
+        <if test="siteTypeIds != null and siteTypeIds.length > 0">
+            AND exists(select 1 from t_site s where s.id = o.site_id and s.site_type IN
+            <foreach collection="siteTypeIds" item="siteTypeId" open="(" close=")" separator=",">
+                #{siteTypeId}
+            </foreach>)
+        </if>
+        <if test="productIds != null and productIds.length > 0">AND ord.product_id IN
+            <foreach collection="productIds" item="productId" open="(" close=")" separator=",">
+                #{productId}
+            </foreach>
+        </if>
+        <if test="containerIds != null and containerIds.length > 0">AND o.container_id IN
+            <foreach collection="containerIds" item="containerId" open="(" close=")" separator=",">
+                #{containerId}
+            </foreach>
+        </if>
+        GROUP BY date
+    </select>
+
+<!--    <select id="earnsStatsByDay" resultType="com.yunji.aggregate.model.vo.analysis.EarnTrendVO"-->
+<!--            parameterType="com.yunji.aggregate.model.dto.stock.StatisticsDataParam">-->
+<!--        SELECT DATE_FORMAT(os.create_time,#{sqlDateFormat}) AS date, IFNULL(SUM(d.payable_amount),0) AS orderAmount,-->
+<!--        IFNULL(SUM(os.scale_amount),0) AS earnAmount FROM t_order_scale os LEFT JOIN t_order_detail d ON os.order_id =-->
+<!--        d.order_id 	LEFT JOIN t_order o ON os.order_id = o.order_id-->
+<!--        where 1=1 and o.refund = 0-->
+<!--        <if test="productType != null">AND d.product_type = #{productType}</if>-->
+<!--        <if test="startTime != null">AND os.create_time &gt;= #{startTime}</if>-->
+<!--        <if test="endTime != null">AND os.create_time &lt;= #{endTime}</if>-->
+<!--        <if test="productIds != null and productIds.length > 0">AND d.product_id IN-->
+<!--            <foreach collection="productIds" item="productId" open="(" close=")" separator=",">-->
+<!--                #{productId}-->
+<!--            </foreach>-->
+<!--        </if>-->
+<!--        GROUP BY date-->
+<!--    </select>-->
+
+    <select id="selectCountByTradeParam" resultType="java.lang.Integer">
+        select count(*)
+        from t_trade tra
+        left join t_order ord on tra.order_code = ord.order_code
+        where tra.del_flag = 0
+        and tra.trade_status in (4,2)
+        and tra.trade_type = 11
+        <if test="param.agentId != null">and ord.agent_id = #{param.agentId}</if>
+        <if test="param.containerIds != null">and ord.container_id in
+            <foreach collection="param.containerIds" item="containerId" open="(" close=")" separator=",">
+                #{containerId}
+            </foreach>
+        </if>
+        <if test="param.staffId != null">and ord.staff_id = #{param.staffId}</if>
+        <if test="param.productIds != null">and ord.product_id in
+            <foreach collection="param.productIds" item="productId" open="(" close=")" separator=",">
+                #{productId}
+            </foreach>
+        </if>
+    </select>
+
+    <select id="countPricingProduct" resultType="java.lang.Integer"
+            parameterType="com.yunji.aggregate.model.vo.product.PricingProductStatisticsVO">
+        SELECT
+        IFNULL(count(*),0)
+        FROM t_trade tra
+        LEFT JOIN t_order ord ON tra.order_code = ord.order_code
+        AND tra.trade_status in (4,2)
+        AND tra.trade_type = 11
+        <if test="param.productId != null">AND ord.product_id = #{param.productId}</if>
+        <if test="param.agentId != null">AND ord.agent_id = #{param.agentId}</if>
+        <if test="param.managerId != null">AND ord.site_id = #{param.managerId}</if>
+    </select>
+
+    <select id="fillCargoContainerList" resultType="com.yunji.aggregate.model.vo.container.FillCargoContainerVO">
+        SELECT
+        con.container_id,
+        container_name,
+        type_code,
+        nums,
+        location_id,
+        cc.a as ceilingQuantity,
+        cc.b as productQuantity,
+        cc.c as stockOutQuantity,
+        con.cell_status,
+        con.cell_status_time as update_time,
+        ts.site_name
+        FROM
+        t_container con
+        LEFT JOIN (select SUM(ceiling_quantity) as a ,SUM(product_quantity) as b,SUM(ceiling_quantity-product_quantity)
+        as c ,container_id from t_container_cell where del_flag = 0 GROUP BY container_id) cc
+        ON cc.container_id = con.container_id
+        LEFT JOIN t_site ts ON ts.id = con.site_id
+        WHERE con.del_flag = 0
+        <if test="siteId != null">and con.site_id = #{siteId}</if>
+        <if test="belongId != null">and con.belong_id = #{belongId}</if>
+        <if test="productId != null">and exists (select 1 from t_container_cell cc where
+            cc.container_id=con.container_id and cc.product_id=#{productId})
+        </if>
+        <if test="containerName != null">and con.container_name like concat('%',#{containerName},'%')</if>
+        <if test="locationId != null">and con.location_id = #{locationId}</if>
+        <if test="cellStatusList != null and cellStatusList.size > 0">
+            and con.cell_status in
+            <foreach collection="cellStatusList" item="status" open="(" close=")" separator=",">
+                #{status}
+            </foreach>
+        </if>
+        <if test="productId != null">and exists(select 1 from t_container_cell cc where cc.container_id =
+            con.container_id and cc.product_id = #{productId} and cc.del_flag = 0)
+        </if>
+        order by cc.c desc
+    </select>
+
+    <select id="fillCargoProductList" resultType="com.yunji.aggregate.model.vo.container.FillCargoProductVO">
+        select ifnull(sum(cc.ceiling_quantity - cc.product_quantity),0) as nums,
+        cc.product_id, pro.product_name, pro.album_pics,
+        SUBSTRING_INDEX(GROUP_CONCAT(c.cell_status ORDER BY FIELD(c.cell_status,0,2,1)), ',', 1) AS cell_status,
+        SUBSTRING_INDEX(GROUP_CONCAT(c.cell_status_time ORDER BY FIELD(c.cell_status,0,2,1),c.cell_status_time ), ',',
+        1) AS updatetime
+        from product pro inner join t_container_cell cc on pro.id = cc.product_id
+        inner join t_container c on cc.container_id = c.container_id where c.del_flag = 0 and cc.del_flag = 0 and cell_status != 1
+        <if test="productName != null">and pro.product_name like concat('%',#{productName},'%')</if>
+        <if test="locationId != null">and exists (select 1 from tm_site_location tsl where tsl.location_id=c.location_id
+            and tsl.location_id=#{locationId})
+        </if>
+        group by cc.product_id,pro.product_name,pro.album_pics
+    </select>
+
+    <select id="searchFillCargoList" resultType="com.yunji.aggregate.model.vo.container.FillCargoContainerVO">
+        SELECT
+        p.id AS productId,
+        p.product_name AS productName,
+        c.belong_id AS belongId,
+        c.container_id AS containerId,
+        c.container_name AS containerName,
+        count(cc.product_id) AS nums,
+        (select MIN(cc.status_update_time) from t_container_cell cc where cc.`status` = 0 and c.container_id =
+        cc.container_id) AS offlineTime
+        FROM
+        t_container c
+        LEFT JOIN v3_belong b ON c.belong_id = b.belong_id
+        LEFT JOIN t_container_cell cc ON c.container_id = cc.container_id
+        LEFT JOIN product p ON cc.product_id = p.id
+        WHERE
+        c.del_flag = 0 AND cc.`status` = 0 AND cc.del_flag = 0 AND p.del_flag = 0
+        <if test="belongId != null">AND b.belong_id = #{belongId}</if>
+        <if test="managerId != null">AND b.site_id = #{managerId}</if>
+        <if test="productId != null">AND p.id = #{productId}</if>
+        GROUP BY
+        p.id,
+        p.product_name,
+        c.container_id,
+        c.container_name,
+        offlineTime
+    </select>
+
+    <select id="getCellsById" resultType="com.yunji.aggregate.model.vo.container.CabinetCellVO">
+        SELECT tc.cell_id AS cellId,
+        tc.container_id AS containerId,
+        tc.ordinal,
+        tc.product_id AS productId,
+        IFNULL(pa.price, pro.price) AS price,
+        IFNULL(pa.cost_price, pro.cost_price) AS costPrice,
+        IFNULL(pa.discount_price,pro.discount_price) AS discountPrice,
+        pro.product_name AS productName,
+        pro.album_pics AS albumPics,
+        tc.status AS `status`,
+        tc.status_update_time AS statusUpdateTime
+        FROM t_container_cell tc
+        LEFT JOIN t_container con ON tc.container_id = con.container_id
+        LEFT JOIN product pro ON tc.product_id = pro.id
+        LEFT JOIN product_agent pa ON tc.product_id = pa.product_id AND con.belong_id = pa.belong_id
+        WHERE con.del_flag = 0
+        AND tc.del_flag = 0
+        AND pro.del_flag = 0
+        AND pa.del_flag = 0 AND pa.`status` = 0
+        <if test="cabinetIds != null and cabinetIds.size > 0">
+            AND con.container_id in
+            <foreach collection="cabinetIds" item="cabinetId" open="(" close=")" separator=",">
+                #{cabinetId}
+            </foreach>
+        </if>
+    </select>
+
+    <select id="fillCargoLocation" resultType="com.yunji.aggregate.model.vo.analysis.FillCargoLocationVO">
+        select tms.location_id,tms.location_name,tms.address,ts.site_name,IFNULL(c.fillcargocontainer,0) as
+        fillCargoContainer,IFNULL(( cq - pq ) ,0) fillcargoproduct
+        from tm_site_location tms left join (select sum( ceiling_quantity ) cq,sum(product_quantity)
+        pq,c.location_id,count(*) fillcargocontainer
+        from t_container c,t_container_cell cc where c.container_id=cc.container_id and c.del_flag=0 and cc.del_flag=0
+        AND c.cell_status IN ( 0, 2 )
+        <if test="needFillCargo != null">
+            <if test="needFillCargo==0">and ceiling_quantity-product_quantity=0</if>
+            <if test="needFillCargo==1">and ceiling_quantity-product_quantity&gt;0</if>
+        </if>
+        group by c.location_id) c on c.location_id = tms.location_id left join t_site ts on ts.id = tms.site_id
+        where tms.del_flag = 0
+        AND (c.fillcargocontainer > 0 OR (cq - pq ) >0 )
+        <if test="siteId != null">and ts.id = #{siteId}</if>
+        <if test="belongId != null">and tms.belong_id=#{belongId}</if>
+        <if test="locationId != null">and tms.location_id=#{locationId}</if>
+        <if test="locationName != null and locationName!=''">and tms.location_name like
+            concat('%',#{locationName},'%')
+        </if>
+        <if test="needFillCargo != null">
+            <if test="needFillCargo==0">and cq-pq=0</if>
+            <if test="needFillCargo==1">and cq-pq&gt;0</if>
+        </if>
+        ${orderFields}
+    </select>
+
+    <select id="getLockCabinetCell" resultType="com.yunji.aggregate.model.vo.container.CabinetCellVO">
+        SELECT
+        *
+        FROM
+        t_container_cell
+        WHERE del_flag = 0
+        AND container_id in
+        <foreach collection="containerIds" item="containerId" separator="," open="(" close=")">
+            #{containerId}
+        </foreach>
+        and ceiling_quantity - product_quantity > 0
+    </select>
+
+    <select id="getContainerIds" resultType="java.lang.Long">
+        SELECT container_id
+        FROM t_container
+        WHERE del_flag = 0
+        <if test="belongId != null">AND belong_id = #{belongId}</if>
+    </select>
+
+    <select id="fillCargoCount" resultType="java.lang.Integer">
+        SELECT
+        IFNULL(SUM(
+        CASE
+        WHEN (cc.ceiling_quantity - cc.product_quantity) > 0
+        THEN (cc.ceiling_quantity - cc.product_quantity)
+        ELSE 0
+        END
+        ), 0) AS stockOutQuantity
+        FROM t_container con
+        INNER JOIN t_container_cell cc
+        ON cc.container_id = con.container_id
+        WHERE con.del_flag = 0
+        AND cc.del_flag = 0
+
+        <if test="locationId != null">
+            AND con.location_id = #{locationId}
+        </if>
+
+        <if test="productId != null">
+            AND cc.product_id = #{productId}
+        </if>
+
+        <if test="cellStatusList != null and cellStatusList.size > 0">
+            AND con.cell_status IN
+            <foreach collection="cellStatusList" item="status" open="(" close=")" separator=",">
+                #{status}
+            </foreach>
+        </if>
+    </select>
+
+<!--保留原有默认代码  <select id="earnsStatsByDay" resultType="com.yunji.aggregate.model.vo.analysis.EarnTrendVO">-->
+<!--        SELECT-->
+<!--        DATE_FORMAT(tra.create_time,#{sqlDateFormat}) AS date,-->
+<!--        IFNULL(SUM(tra.trade_amount),0) AS earnAmount,-->
+<!--        IFNULL(SUM(o.actual_amount),0) AS orderAmount-->
+<!--        FROM t_order  o-->
+<!--        LEFT JOIN t_trade tra ON o.order_code = tra.order_code AND o.refund = 0-->
+<!--        WHERE tra.api_time &gt;= #{startTime}  AND tra.api_time &lt;= #{endTime} AND tra.trade_type in (#{earnType},#{refundType}) GROUP BY date-->
+<!--    </select>-->
+
+
+    <sql id="tradeStatsWhere">
+        <if test="tradeType != null">AND tra.trade_type = #{tradeType}</if>
+        <if test="productType != null">AND pro.product_type = #{productType}</if>
+        <if test="minTime != null">AND tra.api_time &gt;= #{minTime}</if>
+        <if test="belongId != null">AND b.belong_id = #{belongId}</if>
+        <if test="parentId != null">AND b.parent_id = #{parentId}</if>
+        <if test="maxTime != null">AND tra.api_time &lt;= #{maxTime}</if>
+        <if test="productIds != null and productIds.length > 0">AND pro.id IN
+            <foreach collection="productIds" item="productId" open="(" close=")" separator=",">
+                #{productId}
+            </foreach>
+        </if>
+    </sql>
+
+    <!-- ======================= 收益统计-按天（包含动态过滤条件） ======================= -->
+    <select id="earnsStatsByDay" resultType="com.yunji.aggregate.model.vo.analysis.EarnTrendVO"
+            parameterType="com.yunji.aggregate.model.dto.stock.StatisticsDataParam">
+        SELECT
+        DATE_FORMAT(tra.api_time, '%Y-%m-%d') AS date,  <!-- 按天：必须带年份 -->
+        IFNULL(SUM(ord.actual_amount), 0) AS orderAmount,  <!-- 订单金额 -->
+        IFNULL(SUM(tra.trade_amount), 0) AS earnAmount,    <!-- 收益金额 -->
+
+        JSON_UNQUOTE(JSON_EXTRACT(ord.product_details, '$[0].productId')) AS productId,     <!-- 商品ID -->
+        JSON_UNQUOTE(JSON_EXTRACT(ord.product_details, '$[0].productName')) AS productName, <!-- 商品名 -->
+        JSON_UNQUOTE(JSON_EXTRACT(ord.product_details, '$[0].productNum')) AS productNum,   <!-- 数量 -->
+        pro.product_name AS productNameFromPro                              <!-- 商品表名称 -->
+
+        FROM t_trade tra
+        LEFT JOIN t_order ord ON tra.order_code = ord.order_code
+        LEFT JOIN product pro
+        ON CAST(JSON_UNQUOTE(JSON_EXTRACT(ord.product_details, '$[0].productId')) AS UNSIGNED) = pro.id
+
+        WHERE
+        ord.order_status = 2
+
+        <!-- ====== 过滤条件：合并 tradeStatsWhere 到 SQL 内部（不再 include） ====== -->
+        <if test="tradeType != null">
+            AND tra.trade_type = #{tradeType}
+        </if>
+
+        <if test="productType != null">
+            AND pro.product_type = #{productType}
+        </if>
+
+        <!-- startTime：>= 当天 00:00:00（LocalDate 绑定会当成 00:00:00） -->
+        <if test="startTime != null">
+            AND tra.api_time <![CDATA[>=]]> #{startTime}
+        </if>
+
+        <!-- endTime：闭开区间，包含 endTime 当天全部数据 -->
+        <if test="endTime != null">
+            AND tra.api_time <![CDATA[<]]> DATE_ADD(#{endTime}, INTERVAL 1 DAY)
+        </if>
+
+        <!-- 所属过滤：t_trade 有 belong_id -->
+        <if test="belongId != null">
+            AND tra.belong_id = #{belongId}
+        </if>
+
+        <!-- 商品ID过滤 -->
+        <if test="productIds != null and productIds.length > 0">
+            AND pro.id IN
+            <foreach collection="productIds" item="productId" open="(" close=")" separator=",">
+                #{productId}
+            </foreach>
+        </if>
+
+        GROUP BY date
+        ORDER BY date ASC
+    </select>
+
+
+    <!-- 备份带blond查询、后续根据情况补齐   <select id="earnsStatsByDay" resultType="com.yunji.aggregate.model.vo.analysis.EarnTrendVO"-->
+<!--            parameterType="com.yunji.aggregate.model.dto.stock.StatisticsDataParam">-->
+<!--        SELECT-->
+<!--        DATE_FORMAT(tra.api_time, '%m-%d') AS date,  &lt;!&ndash; 格式化为月-日 &ndash;&gt;-->
+<!--        IFNULL(SUM(ord.actual_amount), 0) AS orderAmount,  &lt;!&ndash; 计算订单金额 &ndash;&gt;-->
+<!--        IFNULL(SUM(tra.trade_amount), 0) AS earnAmount,   &lt;!&ndash; 计算收益金额 &ndash;&gt;-->
+<!--        JSON_UNQUOTE(JSON_EXTRACT(ord.product_details, '$[0].productId')) AS productId,  &lt;!&ndash; 提取产品ID &ndash;&gt;-->
+<!--        JSON_UNQUOTE(JSON_EXTRACT(ord.product_details, '$[0].productName')) AS productName,  &lt;!&ndash; 提取产品名称 &ndash;&gt;-->
+<!--        JSON_UNQUOTE(JSON_EXTRACT(ord.product_details, '$[0].productNum')) AS productNum,  &lt;!&ndash; 提取产品数量 &ndash;&gt;-->
+<!--        pro.product_name AS productNameFromPro,  &lt;!&ndash; 从 product 表中获取商品名称 &ndash;&gt;-->
+<!--        b.belong_id AS belongId,  &lt;!&ndash; 获取 belong_id &ndash;&gt;-->
+<!--        p.belong_id AS parentBelongId  &lt;!&ndash; 获取父级 belong_id &ndash;&gt;-->
+<!--        FROM-->
+<!--        t_trade tra-->
+<!--        LEFT JOIN-->
+<!--        t_order ord ON tra.order_code = ord.order_code  &lt;!&ndash; 连接 t_order 表 &ndash;&gt;-->
+<!--        LEFT JOIN-->
+<!--        product pro ON JSON_UNQUOTE(JSON_EXTRACT(ord.product_details, '$[0].productId')) = pro.id  &lt;!&ndash; 连接 product 表，提取 productId &ndash;&gt;-->
+<!--        LEFT JOIN-->
+<!--        v3_belong b ON b.belong_id = ord.belong_id  &lt;!&ndash; 连接 v3_belong 表 &ndash;&gt;-->
+<!--        LEFT JOIN-->
+<!--        v3_belong p ON p.belong_id = b.parent_id  &lt;!&ndash; 连接父级 v3_belong 表 &ndash;&gt;-->
+<!--        WHERE-->
+<!--        ord.order_status = 2  &lt;!&ndash; 只统计已完成的订单 &ndash;&gt;-->
+<!--        <include refid="tradeStatsWhere"/>   &lt;!&ndash; 引入通用查询条件 &ndash;&gt;-->
+<!--        GROUP BY-->
+<!--        date   &lt;!&ndash; 按日期分组 &ndash;&gt;-->
+<!--    </select>-->
+
+
+    <!-- ======================= 收益统计-按月（已合并 tradeStatsWhere，不再 include） ======================= -->
+    <select id="earnsStatsByMonth"
+            resultType="com.yunji.aggregate.model.vo.analysis.EarnTrendVO"
+            parameterType="com.yunji.aggregate.model.dto.stock.StatisticsDataParam">
+        SELECT
+        DATE_FORMAT(tra.api_time, '%Y-%m') AS date,   <!-- 年-月 -->
+        IFNULL(SUM(ord.actual_amount), 0) AS orderAmount,  <!-- 订单金额 -->
+        IFNULL(SUM(tra.trade_amount), 0) AS earnAmount,    <!-- 收益金额 -->
+
+        JSON_UNQUOTE(JSON_EXTRACT(ord.product_details, '$[0].productId')) AS productId,
+        JSON_UNQUOTE(JSON_EXTRACT(ord.product_details, '$[0].productName')) AS productName,
+        JSON_UNQUOTE(JSON_EXTRACT(ord.product_details, '$[0].productNum')) AS productNum,
+
+        pro.product_name AS productNameFromPro
+
+        FROM t_trade tra
+        LEFT JOIN t_order ord ON tra.order_code = ord.order_code
+        LEFT JOIN product pro
+        ON CAST(JSON_UNQUOTE(JSON_EXTRACT(ord.product_details, '$[0].productId')) AS UNSIGNED) = pro.id
+        WHERE
+        ord.order_status = 2
+        <!-- ====== 以下为 tradeStatsWhere 内容：合并进来（不再 include） ====== -->
+        <if test="tradeType != null">
+            AND tra.trade_type = #{tradeType}
+        </if>
+        <if test="productType != null">
+            AND pro.product_type = #{productType}
+        </if>
+        <if test="minTime != null">
+            AND tra.api_time <![CDATA[>=]]> #{minTime}
+        </if>
+
+        <!-- ✅ 原来写 b.belong_id / b.parent_id 但本SQL没有 b 表，会导致条件一旦触发就报错/查不到
+             这里按你的表结构 t_trade 有 belong_id，改成 tra.belong_id
+             parentId 如果确实要筛父级，需要 join 归属表；否则先移除或改成你真实字段 -->
+        <if test="belongId != null">
+            AND tra.belong_id = #{belongId}
+        </if>
+
+        <!-- parentId：如果你没有 join 归属表，这里不要写；否则请先补 join 再启用 -->
+        <!--
+        <if test="parentId != null">
+            AND b.parent_id = #{parentId}
+        </if>
+        -->
+        <if test="maxTime != null">
+            AND tra.api_time <![CDATA[<=]]> #{maxTime}
+        </if>
+        <if test="productIds != null and productIds.length > 0">
+            AND pro.id IN
+            <foreach collection="productIds" item="productId" open="(" close=")" separator=",">
+                #{productId}
+            </foreach>
+        </if>
+
+        GROUP BY date
+        ORDER BY date ASC
+    </select>
+
+
+    <!--    <select id="earnsStatsByMonth" resultType="com.yunji.aggregate.model.vo.analysis.EarnTrendVO"-->
+<!--            parameterType="com.yunji.aggregate.model.dto.stock.StatisticsDataParam">-->
+<!--        SELECT-->
+<!--        DATE_FORMAT(tra.api_time, '%Y-%m') AS date,   &lt;!&ndash; 格式化为年-月 &ndash;&gt;-->
+<!--        IFNULL(SUM(ord.actual_amount), 0) AS orderAmount,  &lt;!&ndash; 计算订单金额 &ndash;&gt;-->
+<!--        IFNULL(SUM(tra.trade_amount), 0) AS earnAmount,        &lt;!&ndash; 计算收益金额 &ndash;&gt;-->
+<!--        JSON_UNQUOTE(JSON_EXTRACT(ord.product_details, '$[0].productId')) AS productId,  &lt;!&ndash; 提取产品ID &ndash;&gt;-->
+<!--        JSON_UNQUOTE(JSON_EXTRACT(ord.product_details, '$[0].productName')) AS productName,  &lt;!&ndash; 提取产品名称 &ndash;&gt;-->
+<!--        JSON_UNQUOTE(JSON_EXTRACT(ord.product_details, '$[0].productNum')) AS productNum,  &lt;!&ndash; 提取产品数量 &ndash;&gt;-->
+<!--        pro.product_name AS productNameFromPro,  &lt;!&ndash; 从 product 表中获取商品名称 &ndash;&gt;-->
+<!--        b.belong_id AS belongId,   &lt;!&ndash; 获取 belong_id &ndash;&gt;-->
+<!--        p.belong_id AS parentBelongId   &lt;!&ndash; 获取父级 belong_id &ndash;&gt;-->
+<!--        FROM-->
+<!--        t_trade tra-->
+<!--        LEFT JOIN-->
+<!--        t_order ord ON tra.order_code = ord.order_code  &lt;!&ndash; 连接 t_order 表 &ndash;&gt;-->
+<!--        LEFT JOIN-->
+<!--        product pro ON JSON_UNQUOTE(JSON_EXTRACT(ord.product_details, '$[0].productId')) = pro.id  &lt;!&ndash; 通过提取的 productId 连接 product 表 &ndash;&gt;-->
+<!--        LEFT JOIN-->
+<!--        v3_belong b ON b.belong_id = ord.belong_id  &lt;!&ndash; 连接 v3_belong 表 &ndash;&gt;-->
+<!--        LEFT JOIN-->
+<!--        v3_belong p ON p.belong_id = b.parent_id  &lt;!&ndash; 连接父级 v3_belong 表 &ndash;&gt;-->
+<!--        WHERE-->
+<!--        ord.order_status = 2  &lt;!&ndash; 只统计已完成的订单 &ndash;&gt;-->
+<!--        <include refid="tradeStatsWhere"/>   &lt;!&ndash; 引入通用查询条件 &ndash;&gt;-->
+<!--        GROUP BY-->
+<!--        date   &lt;!&ndash; 按年-月分组 &ndash;&gt;-->
+<!--    </select>-->
+
+
+</mapper>

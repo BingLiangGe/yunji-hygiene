@@ -1,0 +1,317 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.yunji.aggregate.mapper.IProductAggregateMapper">
+
+    <select id="searchProductList" resultType="com.yunji.aggregate.model.vo.product.ProductStatisticsVO">
+        SELECT
+        p.id,
+        p.sku,
+        p.publish_status AS publishStatus,
+        p.product_type,
+        pt.name as productTypeName,
+        p.unit_id,
+        p.brand_id,
+        ut.unit_name,
+        bt.brand_name,
+        p.product_name,
+        p.sub_title,
+        p.keywords,
+        p.note,
+        p.album_pics,
+        p.detail_html,
+        p.important_attributes,
+        p.other_attributes,
+        p.sort,
+        p.unit_amount,
+        p.grant_type,
+        p.max_discount_price,
+        p.min_discount_price,
+        p.del_flag,
+        p.creator,
+        p.create_name,
+        p.create_time,
+        p.updater,
+        p.update_name,
+        p.update_time,
+        pa.`status` AS accreditStatus,
+        p.price ,
+        p.discount_price AS platform_price,
+        IFNULL( pa.cost_price, p.cost_price ) AS cost_price,
+        IFNULL( pa.discount_price, p.discount_price ) AS discount_price,
+        IFNULL( pa.discount_price, p.discount_price ) AS agent_discount_price,
+        IFNULL( pa.agent_price, 0 ) AS agent_price,
+        IFNULL( pa.each_amount, 0 ) AS each_amount,
+        IFNULL( t1.agent_nums, 0 ) AS agent_nums,
+        IFNULL( p.sale_amount, 0 ) AS sale_amount,
+        (
+        SELECT
+        sum(td.product_nums) as nums
+        FROM t_order_detail td
+        LEFT JOIN t_order ord ON td.order_id = ord.order_id
+        LEFT JOIN v3_belong b ON ord.belong_id = b.belong_id
+        WHERE td.product_id = p.id
+        <if test=" bBelongId != null">AND b.belong_id = #{ bBelongId}</if>
+        <if test=" bParentId != null">AND b.parent_id = #{ bParentId}</if>
+        ) AS sale,
+        IFNULL((
+        SELECT
+        IFNULL(sum(sto.usable_stock),0)
+        FROM
+        v3_stock_table sto
+        WHERE sto.del_flag = 0 AND p.id = sto.product_id
+        <if test=" belongId != null">AND sto.belong_id = #{ belongId}</if>
+        ) ,0)AS usableStock
+        FROM
+        product p LEFT JOIN product_agent pa ON pa.product_id = p.id
+        LEFT JOIN ( SELECT count(agent_id) AS agent_nums , product_id FROM product_agent WHERE `status` = 0 AND
+        user_type = 11 AND del_flag = 0 GROUP BY product_id) t1 ON t1.product_id = p.id
+        LEFT JOIN v3_unit_table ut ON ut.unit_id = p.unit_id
+        LEFT JOIN v3_brand_table bt ON bt.brand_id = p.brand_id
+        LEFT JOIN product_type pt ON pt.id = p.product_type
+        WHERE p.del_flag = 0 AND pa.del_flag = 0
+        <if test=" id != null">AND p.id LIKE concat('%', #{ id}, '%')</if>
+        <if test=" agentId != null">AND pa.agent_id = #{ agentId}</if>
+        <if test=" managerId != null">AND pa.site_id = #{ managerId}</if>
+        <if test=" userType != null">AND pa.user_type = #{ userType}</if>
+        <if test=" productId != null">AND p.id = #{ productId}</if>
+        <if test=" grantType != null">AND p.grant_type = #{ grantType}</if>
+        <if test=" productName != null">AND p.product_name LIKE concat('%', #{ productName}, '%')</if>
+        <if test=" productType != null">AND p.product_type = #{ productType}</if>
+        <if test=" publishStatus != null">AND p.publish_status = #{ publishStatus}</if>
+        <if test=" accreditStatus != null">AND pa.`status` = #{ accreditStatus}</if>
+        <if test=" belongId != null">AND pa.belong_id = #{ belongId}</if>
+        <if test="saleStatus != null and saleStatus == 1">
+            AND exists (SELECT 1 FROM t_container con,t_container_cell cc,v3_belong b
+            where cc.container_id = con.container_id and con.belong_id = b.belong_id and cc.del_flag=0
+            AND con.del_flag=0 and cc.product_id=p.id and con.belong_id = pa.belong_id
+            <if test=" bBelongId != null">AND b.belong_id = #{ bBelongId}</if>
+            <if test=" bParentId != null">AND b.parent_id = #{ bParentId}</if>)
+        </if>
+
+        <if test=" minCostPrice != null">AND pa.cost_price &gt;= #{ minCostPrice}</if>
+        <if test=" maxCostPrice != null">AND pa.cost_price &lt;= #{ maxCostPrice}</if>
+
+        <if test=" minPrice != null">AND pa.price &gt;= #{ minPrice}</if>
+        <if test=" maxPrice != null">AND pa.price &lt;= #{ maxPrice}</if>
+
+        <if test=" minDiscountPrice != null">AND pa.discount_price &gt;= #{ minDiscountPrice}</if>
+        <if test=" maxDiscountPrice != null">AND pa.discount_price &lt;= #{ maxDiscountPrice}</if>
+
+        <if test=" minPlatformPrice != null">AND p.discount_price &gt;= #{ minPlatformPrice}</if>
+        <if test=" maxPlatformPrice != null">AND p.discount_price &lt;= #{ maxPlatformPrice}</if>
+
+        <if test=" minSale != null">AND p.sale &gt;= #{ minSale}</if>
+        <if test=" maxSale != null">AND p.sale &lt;= #{ maxSale}</if>
+
+        <if test=" minSaleAmount != null">AND p.sale_amount &gt;= #{ minSaleAmount}</if>
+        <if test=" maxSaleAmount != null">AND p.sale_amount &lt;= #{ maxSaleAmount}</if>
+
+        <if test=" minSale != null">AND IFNULL(t2.num,0) &gt;= #{ minSale}</if>
+        <if test=" maxSale != null">AND IFNULL(t2.num,0) &lt;= #{ maxSale}</if>
+
+        <if test=" minGrant != null">AND IFNULL(t1.agent_nums, 0) &gt;= #{ minGrant}</if>
+        <if test=" maxGrant != null">AND IFNULL(t1.agent_nums, 0) &lt;= #{ maxGrant}</if>
+
+        <if test=" startTime != null">AND date_format(p.create_time, '%y-%m-%d') &gt;=
+            date_format(#{ startTime},'%y-%m-%d')
+        </if>
+        <if test=" closeTime != null">AND date_format(p.create_time, '%y-%m-%d') &lt;=
+            date_format(#{ closeTime},'%y-%m-%d')
+        </if>
+        ORDER BY
+        <if test=" priceOrder != null">
+            <if test=" priceOrder == 0">price ,</if>
+            <if test=" priceOrder == 1">price DESC ,</if>
+        </if>
+        <if test=" costPriceOrder != null">
+            <if test=" costPriceOrder == 0">cost_price ,</if>
+            <if test=" costPriceOrder == 1">cost_price DESC ,</if>
+        </if>
+        <if test=" discountPriceOrder != null">
+            <if test=" discountPriceOrder == 0">discount_price ,</if>
+            <if test=" discountPriceOrder == 1">discount_price DESC ,</if>
+        </if>
+        <if test=" saleOrder != null">
+            <if test=" saleOrder == 0">sale ,</if>
+            <if test=" saleOrder == 1">sale DESC ,</if>
+        </if>
+        <if test=" usableStockOrder != null">
+            <if test=" usableStockOrder == 0">usableStock ,</if>
+            <if test=" usableStockOrder == 1">usableStock DESC ,</if>
+        </if>
+        p.create_time DESC
+    </select>
+
+    <select id="searchPricingList" resultType="com.yunji.aggregate.model.vo.product.PricingProductStatisticsVO">
+        SELECT
+        p.id AS productId,
+        p.product_name AS productName,
+        p.publish_status AS publishStatus,
+        p.product_type AS productType,
+        p.album_pics AS albumPics,
+        p.price AS price,
+        p.cost_price AS costPrice,
+        p.discount_price AS platformPrice,
+        pa.discount_price AS managerPrice,
+        pa.id AS agentProductId,
+        ts.id AS managerId,
+        ts.site_name AS managerName,
+        ts.id AS siteId,
+        ts.site_name AS siteName,
+        au.id AS agentId,
+        au.agent_name AS agentName,
+        b.custom_price AS customPrice,
+        tab.discount_price AS agentPrice,
+        if(b.belong_type = 13,(select sum(tod.product_nums) as num
+        from t_order_detail tod
+        left join t_order ord ON tod.order_id = ord.order_id
+        left join v3_belong b ON ord.belong_id = b.belong_id
+        WHERE b.belong_id = pa.belong_id and p.id = tod.product_id),
+        (select sum(tod.product_nums) as num
+        from t_order_detail tod
+        left join t_order ord ON tod.order_id = ord.order_id
+        left join v3_belong b ON ord.belong_id = b.belong_id
+        WHERE b.parent_id = pa.belong_id and p.id = tod.product_id)) as sale
+        FROM
+        product p
+        LEFT JOIN product_agent pa ON p.id = pa.product_id
+        LEFT JOIN v3_belong b ON pa.belong_id = b.belong_id
+        LEFT JOIN t_site ts ON b.site_id = ts.id
+        LEFT JOIN s_agent_user au ON b.agent_id = au.id
+        LEFT JOIN (SELECT discount_price, product_id, agent_id FROM product_agent WHERE del_flag = 0 AND user_type = 11)
+        tab ON tab.agent_id = b.agent_id AND tab.product_id = p.id
+        WHERE pa.`status` = 0 AND pa.del_flag = 0 AND p.del_flag = 0
+        <if test="productId != null">AND p.id = #{productId}</if>
+        <if test="belongId != null">AND b.belong_id = #{belongId}</if>
+        <if test="parentId != null">AND b.parent_id = #{parentId}</if>
+        <if test="userType != null">AND b.belong_type = #{userType}</if>
+        <if test="siteId != null">AND pa.site_id = #{siteId}</if>
+        <if test="agentId != null">AND pa.agent_id = #{agentId}</if>
+        <if test="saleStatus != null and saleStatus == 1">
+            AND exists (SELECT 1 FROM t_container con,t_container_cell cc
+            where cc.container_id = con.container_id and cc.del_flag=0 AND con.del_flag=0 and cc.product_id=p.id and
+            con.belong_id = b.belong_id)
+        </if>
+        <if test="agentName != null">AND au.agent_name LIKE concat('%',#{agentName},'%')</if>
+        <if test="siteName != null">AND ts.site_name LIKE concat('%',#{siteName},'%')</if>
+        ORDER BY p.create_time DESC
+    </select>
+
+    <select id="searchBarAgentName" resultType="java.lang.String">
+        SELECT DISTINCT sau.agent_name
+        FROM product_agent pag
+                 LEFT JOIN s_agent_user sau ON sau.id = pag.agent_id
+        WHERE pag.`status` = 0
+          AND pag.user_type = 11
+          AND pag.del_flag = 0
+          AND sau.agent_name like concat('%', #{agentName}, '%')
+    </select>
+
+    <select id="searchBarManagerName" resultType="java.lang.String">
+        SELECT
+        DISTINCT usr.nick_name
+        FROM
+        product_agent pag
+        LEFT JOIN
+        sys_user usr ON pag.site_id = usr.user_id
+        WHERE
+        pag.`status` = 0
+        AND pag.user_type = 13
+        AND pag.del_flag = 0
+        AND usr.nick_name like concat('%',#{siteName},'%')
+        <if test="agentId != null">AND pag.agent_id = #{agentId}</if>
+        <if test="belongId != null">AND pag.belong_id = #{belongId}</if>
+    </select>
+
+    <select id="productLinkageQuery" resultType="com.yunji.aggregate.model.vo.analysis.LinkageQueryVO">
+        SELECT id,product_name name FROM product p
+        inner join (select pa.product_id from product_agent pa where pa.del_flag=0 and pa.status=0
+        <if test="agentIds != null and agentIds.length > 0">
+            and pa.agent_id in
+            <foreach collection="agentIds" item="agentId" open="(" close=")" separator=",">
+                #{agentId}
+            </foreach>
+        </if>
+        <if test="siteIds != null and siteIds.length > 0">and pa.site_id in
+            <foreach collection="siteIds" item="siteId" open="(" close=")" separator=",">
+                #{siteId}
+            </foreach>
+        </if>
+        group by product_id)pa on p.id=pa.product_id
+        where p.del_flag=0
+        <if test="productType != null">AND p.product_type = #{productType}</if>
+        <if test="containerIds != null and containerIds.length > 0">
+            and exists (select cell_id from t_container_cell ce where ce.del_flag = 0 and ce.product_id=p.id and
+            ce.container_id in
+            <foreach collection="containerIds" item="containerId" open="(" close=")" separator=",">
+                #{containerId}</foreach>)
+        </if>
+    </select>
+
+    <!--    <select id="productLinkageQuery" resultType="com.yunji.aggregate.model.vo.analysis.LinkageQueryVO">-->
+    <!--        SELECT-->
+    <!--        DISTINCT pro.id AS id,-->
+    <!--        pro.product_name AS name-->
+    <!--        FROM-->
+    <!--        product pro-->
+    <!--        LEFT JOIN-->
+    <!--        product_agent pag ON pag.product_id = pro.id-->
+    <!--        LEFT JOIN-->
+    <!--        v3_belong b ON b.site_id = pag.site_id-->
+    <!--        LEFT JOIN-->
+    <!--        v3_belong p ON p.agent_id = pag.agent_id-->
+    <!--        LEFT JOIN-->
+    <!--        t_container_cell ce ON ce.product_id = pro.id-->
+    <!--        WHERE-->
+    <!--        pro.del_flag = 0-->
+    <!--        AND pag.status = 0-->
+    <!--        AND ce.del_flag = 0-->
+    <!--        <if test="belongId != null">AND b.belong_id = #{belongId}</if>-->
+    <!--        <if test="parentId != null">AND p.belong_id = #{parentId}</if>-->
+    <!--        <if test="productType != null">AND pro.product_type = #{productType}</if>-->
+    <!--        <if test="agentIds != null and agentIds.length > 0">AND p.agent_id IN-->
+    <!--            <foreach collection="agentIds" item="agentId" open="(" close=")" separator=",">-->
+    <!--                #{agentId}-->
+    <!--            </foreach>-->
+    <!--        </if>-->
+    <!--        <if test="siteIds != null and siteIds.length > 0">AND b.site_id IN-->
+    <!--            <foreach collection="siteIds" item="siteId" open="(" close=")" separator=",">-->
+    <!--                #{siteId}-->
+    <!--            </foreach>-->
+    <!--        </if>-->
+    <!--        <if test="containerIds != null and containerIds.length > 0">AND ce.container_id IN-->
+    <!--            <foreach collection="containerIds" item="containerId" open="(" close=")" separator=",">-->
+    <!--                #{containerId}-->
+    <!--            </foreach>-->
+    <!--        </if>-->
+    <!--    </select>-->
+
+    <!-- 数据统计 -->
+    <select id="statsOfOrdersByProduct" resultType="com.yunji.aggregate.model.vo.order.StatsOrdersVO">
+        SELECT
+        <if test="userType == '11' or userType == '13'">b.agent_id AS agentId,</if>
+        <if test="userType == '13'">b.site_id AS siteId,</if>
+        o.product_id AS productId,
+        count( 1 ) AS nums
+        FROM
+        v3_belong b LEFT JOIN t_order o ON b.belong_id = o.belong_id
+        WHERE
+        b.del_flag = 0 AND order_status AND o.product_id is not NULL
+        <if test="belongId != null">AND b.belong_id = #{belongId}</if>
+        <if test="parentId != null">AND b.parent_id = #{parentId}</if>
+        <if test="agentId != null">AND b.agent_id = #{agentId}</if>
+        <if test="siteId != null">AND b.site_id = #{.siteId}</if>
+        <if test="productId != null">AND o.product_id = #{productId}</if>
+        <if test="cabinetId != null">AND o.container_id = #{cabinetId}</if>
+        GROUP BY
+        <if test="userType == '11' or userType == '13'">b.agent_id,</if>
+        <if test="userType == '13'">b.site_id,</if>
+        o.product_id
+    </select>
+
+    <select id="searchContainerLimit" resultType="com.yunji.aggregate.model.vo.product.ContainerLimitVO">
+        select product_id, type_code, ceiling_quantity
+        from tr_container_limit
+        where product_id = #{id}
+    </select>
+</mapper>

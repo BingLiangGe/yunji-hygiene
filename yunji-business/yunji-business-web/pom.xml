@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <parent>
+        <groupId>com.yunji</groupId>
+        <artifactId>yunji-business</artifactId>
+        <version>1.0.1</version>
+    </parent>
+    <modelVersion>4.0.0</modelVersion>
+
+    <artifactId>yunji-business-web</artifactId>
+
+    <dependencies>
+        <!-- 业务处理-->
+        <dependency>
+            <groupId>com.yunji</groupId>
+            <artifactId>yunji-business-svc</artifactId>
+        </dependency>
+        <!-- 聚合查询-->
+        <dependency>
+            <groupId>com.yunji</groupId>
+            <artifactId>yunji-aggregate</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-devtools</artifactId>
+            <scope>runtime</scope>
+            <version>2.7.3</version>
+        </dependency>
+    </dependencies>
+
+
+    <build>
+        <extensions>
+            <extension>
+                <groupId>org.apache.maven.wagon</groupId>
+                <artifactId>wagon-ssh</artifactId>
+                <version>2.10</version>
+            </extension>
+            <extension>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>wagon-maven-plugin</artifactId>
+                <version>1.0</version>
+            </extension>
+        </extensions>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <version>${spring.version}</version>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>repackage</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-antrun-plugin</artifactId>
+                <version>1.8</version>
+                <executions>
+                    <execution>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>run</goal>
+                        </goals>
+                        <configuration>
+                            <target>
+                                <move file="target/yunji-business-web-1.0.1.jar" tofile="target/hygiene.jar"/>
+                            </target>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>wagon-maven-plugin</artifactId>
+                <version>1.0</version>
+                <executions>
+                    <execution>
+                        <id>upload-deploy</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>upload-single</goal>
+                            <goal>sshexec</goal>
+                        </goals>
+                        <!--                        <configuration>-->
+                        <!--                            <serverId>remote-cabinet-test</serverId>-->
+                        <!--                            <fromFile>target/hygiene.jar</fromFile>-->
+                        <!--                                <url>scp://root@117.21.14.222:62222/app/runtime/hygiene/server</url>-->
+                        <!--                            <commands>-->
+                        <!--                                <command>/app/runtime/hygiene/server/run.sh restart</command>-->
+                        <!--                            </commands>-->
+                        <!--                            <displayCommandOutputs>true</displayCommandOutputs>-->
+                        <!--                        </configuration>-->
+                        <configuration>
+                            <!--suppress UnresolvedMavenProperty -->
+                            <serverId>${serverId}</serverId> <!-- 根据环境切换的 serverId <serverId>${serverId}</serverId> -->
+                            <fromFile>target/hygiene.jar</fromFile>
+                            <!--suppress UnresolvedMavenProperty -->
+                            <url>scp://root@${server.host}:${server.port}${server.path}</url>
+                            <commands>
+                                <!--suppress UnresolvedMavenProperty -->
+                                <command>${server.command}</command>
+                            </commands>
+                            <displayCommandOutputs>true</displayCommandOutputs>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>true</filtering>
+            </resource>
+            <resource>
+                <directory>src/main/java</directory>
+                <includes>
+                    <include>**/*.xml</include>
+                    <include>**/*.yaml</include>
+                    <include>**/*.yml</include>
+                    <include>**/*.json</include>
+                    <include>**/*.ftl</include>
+                    <include>**/*.properties</include>
+                </includes>
+            </resource>
+        </resources>
+    </build>
+</project>

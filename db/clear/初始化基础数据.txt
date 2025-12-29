@@ -1,0 +1,27 @@
+delete from t_container;
+delete from t_container_cell;
+delete from t_container_site;
+delete from tl_ct_container_cycle;
+delete from tl_ct_container_scan;
+
+delete from t_site;
+delete from t_site_audit;
+delete from t_manager_site;
+delete from t_container_site;
+delete from t_agent_site;
+delete from staff;
+delete from t_staff_site;
+
+delete from tr_staff_location;
+delete from tm_site_location;
+
+delete from product;
+delete from product_agent;
+delete from product_type;
+delete from v3_brand_table;
+delete from v3_unit_table;
+delete from v3_attr_table;
+delete from v3_attr_values;
+
+delete from tl_device_event;
+delete from tl_device_bind_record;

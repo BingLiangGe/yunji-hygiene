@@ -1,0 +1,465 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.yunji.aggregate.mapper.IContainerAggregateMapper">
+
+    <select id="searchTemplateVOList" resultType="com.yunji.aggregate.model.vo.container.CabinetTemplateVO">
+        SELECT t.template_id,
+        t.template_name,
+        t.belong_id,
+        t.user_type,
+        t.user_id,
+        t.agent_id,
+        t.site_id,
+        t.type_code,
+        t.nums,
+        t.`status`,
+        t.creator,
+        t.create_name,
+        t.create_time,
+        t.updater,
+        t.update_name,
+        t.update_time
+        FROM template t
+        LEFT JOIN v3_belong b ON t.belong_id = b.belong_id
+        WHERE t.`status` = 0
+        <if test="templateId != null">AND t.template_id = #{templateId}</if>
+        <if test="templateName != null">AND t.template_name LIKE concat('%', #{templateName}, '%')</if>
+        <if test="userId != null">AND t.user_id = #{userId}</if>
+        <if test="agentId != null">AND t.agent_id = #{agentId}</if>
+        <if test="shapeId != null">AND t.shape_id = #{shapeId}</if>
+        <if test="typeCode != null">AND t.type_code = #{typeCode}</if>
+        <if test="shapeName != null">AND t.shape_name LIKE concat('%', #{shapeName}, '%')</if>
+        <if test="nums != null">AND t.nums = #{nums}</if>
+        <if test="status != null">AND t.`status` = #{status}</if>
+
+        <!-- 归属信息 -->
+        <if test="agentId != null">AND b.agent_id = #{agentId}</if>
+        <if test="siteId != null">AND b.parent_id IN (SELECT DISTINCT parent_id FROM v3_belong WHERE site_id =
+            #{siteId} )
+        </if>
+        <if test="parentId != null">AND b.parent_id IN (SELECT DISTINCT parent_id FROM v3_belong WHERE belong_id =
+            #{parentId} )
+        </if>
+        <if test="belongId != null">AND (b.belong_id = ( SELECT DISTINCT parent_id FROM v3_belong WHERE belong_id =
+            #{belongId} ) OR b.belong_id = #{belongId} )
+        </if>
+        ORDER BY t.create_time DESC
+    </select>
+
+    <select id="searchCabinetTemplateCellList"
+            resultType="com.yunji.aggregate.model.vo.container.CabinetTemplateCellVO">
+        SELECT p.id,
+        p.sku,
+        p.publish_status,
+        p.product_type,
+        p.product_name,
+        p.sub_title,
+        p.sale,
+        p.sale_amount,
+        IFNULL(pa.price, p.price) AS price,
+        IFNULL(pa.cost_price, p.cost_price) AS cost_price,
+        IFNULL(pa.discount_price, p.discount_price) AS discount_price,
+        pa.status AS paStatus,
+        p.unit_amount,
+        p.grant_type,
+        p.keywords,
+        p.note,
+        p.album_pics,
+        p.detail_html,
+        p.other_attributes,
+        p.sort,
+        tc.cell_id,
+        tc.template_id,
+        tc.product_id,
+        tc.ordinal,
+        tc.`status`,
+        tc.creator,
+        tc.create_name,
+        tc.create_time,
+        tc.updater,
+        tc.update_name,
+        tc.update_time,
+        tcl.ceiling_quantity
+        FROM template_cell tc
+        LEFT JOIN product p ON tc.product_id = p.id
+        LEFT JOIN product_agent pa
+        ON tc.product_id = pa.product_id AND pa.del_flag = 0 AND pa.belong_id = #{belongId}
+        LEFT JOIN template tm ON tm.template_id = tc.template_id
+        LEFT JOIN tr_container_limit tcl ON tcl.type_code = tm.type_code AND tc.product_id = tcl.product_id
+        WHERE tc.`status` = 0
+        <if test="templateIds != null and templateIds.size > 0">
+            <foreach item="id" collection="templateIds" open=" AND tc.template_id in (" separator="," close=")">
+                #{id}
+            </foreach>
+        </if>
+        ORDER BY tc.ordinal DESC
+    </select>
+
+    <select id="searchCabinetList" resultType="com.yunji.aggregate.model.vo.container.CabinetStatisticsVO">
+        SELECT c.*,
+        t.template_name AS templateName,
+        u.agent_name AS agentName,
+        su.staff_name AS staffName,
+        su.staff_tel AS staffTel,
+        s.id AS site_id,
+        s.site_name AS siteName,
+        IF(c.location_id IS NULL,s.province_code,ts.province_code) AS provinceCode,
+        IF(c.location_id IS NULL,s.province_name,ts.province_name) AS provinceName,
+        IF(c.location_id IS NULL,s.city_code,ts.city_code) AS cityCode,
+        IF(c.location_id IS NULL,s.city_name,ts.city_name) AS cityName,
+        IF(c.location_id IS NULL,s.county_code,ts.county_code) AS countyCode,
+        IF(c.location_id IS NULL,s.county_name,ts.county_name) AS countyName,
+        IF(c.location_id IS NULL,s.region,ts.region) AS region,
+        IF(c.location_id IS NULL,s.address,ts.address) AS address,
+        IFNULL(o.total_count, 0) AS totalCount,
+        IFNULL(o.total_amount, 0) AS totalAmount,
+        c.cell_status,c.cell_status_time,
+        (select sum(product_quantity) from t_container_cell cc where cc.container_id = c.container_id and cc.del_flag=0)
+        product_quantity
+        FROM t_container c
+        LEFT JOIN template t ON c.template_id = t.template_id
+        LEFT JOIN s_agent_user u ON c.agent_id = u.id
+        LEFT JOIN t_site s ON c.site_id = s.id
+        LEFT JOIN tm_site_location ts ON c.location_id = ts.location_id
+        LEFT JOIN tm_site_location_type tsl ON ts.location_type_id = tsl.location_type_id
+        LEFT JOIN staff su ON c.staff_id = su.id
+        LEFT JOIN (SELECT count(*) AS total_count, IFNULL(sum(actual_amount), 0) AS total_amount, container_id FROM
+        t_order
+        WHERE order_status = 2 GROUP BY container_id) o ON c.container_id = o.container_id WHERE c.del_flag = 0
+        <!-- 基本信息 -->
+        <if test="bindSearch != null">
+            <if test="bindSearch == 0">AND c.belong_id IS NOT NULL</if>
+            <if test="bindSearch == 1">AND c.belong_id IS NULL</if>
+        </if>
+        <if test="containerId != null">AND c.container_id = #{containerId}</if>
+        <if test="containerName != null and containerName != ''">AND c.container_name LIKE concat('%', #{containerName},
+            '%')
+        </if>
+        <if test="chipSn != null and chipSn!=''">AND c.chip_sn LIKE concat('%', #{chipSn}, '%')</if>
+        <if test="chipImei != null and chipImei!=''">AND c.chip_imei LIKE concat('%', #{chipImei}, '%')</if>
+        <if test="qrCode != null and qrCode!=''">AND c.qrcode LIKE concat('%', #{qrCode}, '%')</if>
+        <if test="battleStatus != null">AND c.battle_status = #{battleStatus}</if>
+        <if test="onlineStatus != null">
+            AND c.online_status=#{onlineStatus}
+            <if test="cycleMinutes!=null">
+                <if test="onlineStatus==1">and ABS(TIMESTAMPDIFF(MINUTE, NOW(), c.online_time))>=#{cycleMinutes}</if>
+                <if test="onlineStatus==0">and ABS(TIMESTAMPDIFF(MINUTE, NOW(), c.offline_time))>=#{cycleMinutes}</if>
+            </if>
+        </if>
+        <if test="cellStatus != null">
+            AND c.cell_status = #{cellStatus}
+            <if test="cycleMinutes!=null">
+                and ABS(TIMESTAMPDIFF(MINUTE, NOW(), c.cell_status_time))>=#{cycleMinutes}
+            </if>
+        </if>
+        <if test="locationId != null">AND c.location_id = #{locationId}</if>
+        <if test="typeCode != null and typeCode!=''">AND c.type_code = #{typeCode}</if>
+        <if test="useStatus != null">AND c.use_status = #{useStatus}</if>
+        <if test="templateId != null">AND c.template_id = #{templateId}</if>
+        <if test="belongId != null">AND c.belong_id = #{belongId}</if>
+        <if test="staffId != null">AND c.staff_id = #{staffId}</if>
+        <if test="bindTime != null">AND c.bind_time = #{bindTime}</if>
+        <if test="code != null and code!=''">AND (c.chip_sn = #{code} OR c.chip_imei = #{code} OR c.qrcode = #{code})
+        </if>
+        <if test="runtimeStatus != null">AND c.runtime_status = #{runtimeStatus}</if>
+        <if test="sleepStatus != null">AND c.sleep_status = #{sleepStatus}</if>
+        <if test="repairStatus != null">AND c.repair_status = #{repairStatus}</if>
+        <if test="rssi != null">AND c.rssi = #{rssi}</if>
+
+        <!-- 归属信息 -->
+        <if test="agentId != null">AND c.agent_id = #{agentId}</if>
+        <if test="managerId != null">AND c.site_id = #{managerId}</if>
+        <if test="siteId != null">AND c.site_id = #{siteId}</if>
+        <if test="agentName != null  and agentName!=''">AND u.agent_name like concat('%',#{agentName},'%')</if>
+        <if test="siteName != null  and siteName!=''">AND s.site_name like concat('%', #{siteName}, '%')</if>
+
+        <!-- 点位信息 -->
+        <if test="locationName != null  and locationName!=''">AND ts.location_name like
+            concat('%',#{locationName},'%')
+        </if>
+        <if test="locationTypeId != null">AND tsl.location_type_id = #{locationTypeId}</if>
+        <if test="locationTypeName != null and locationTypeName!=''">AND tsl.location_type_name like
+            concat('%',#{locationTypeName},'%')
+        </if>
+
+        <!-- 订单信息 -->
+        <if test="minTotalCount != null">AND IFNULL(o.total_count, 0) &gt;= #{minTotalCount}</if>
+        <if test="maxTotalCount != null">AND IFNULL(o.total_count, 0) &lt;= #{maxTotalCount}</if>
+        <if test="minTotalAmount != null">AND IFNULL(o.total_amount, 0) &gt;= #{minTotalAmount}</if>
+        <if test="maxTotalAmount != null">AND IFNULL(o.total_amount, 0) &lt;= #{maxTotalAmount}</if>
+
+        <if test="startCreateTime != null">AND c.create_time &gt;= #{startCreateTime}</if>
+        <if test="closeCreateTime != null">AND c.create_time &lt;= #{closeCreateTime}</if>
+        <if test="startBindTime != null">AND c.bind_time &gt;= #{startBindTime}</if>
+        <if test="closeBindTime != null">AND c.bind_time &lt;= #{closeBindTime}</if>
+        ${orderSql}
+    </select>
+
+    <select id="selectCells" resultType="com.yunji.aggregate.model.vo.container.CabinetCellStatisticsVO">
+        SELECT
+        p.id,
+        p.sku,
+        p.publish_status,
+        p.product_type,
+        p.product_name,
+        p.sub_title,
+        p.sale,
+        p.sale_amount,
+        IFNULL(pa.price, p.price) AS price,
+        IFNULL(pa.cost_price, p.cost_price) AS cost_price,
+        IFNULL(pa.discount_price, p.discount_price) AS discount_price,
+        p.unit_amount,
+        p.grant_type,
+        p.keywords,
+        p.note,
+        p.album_pics,
+        p.detail_html,
+        p.other_attributes,
+        p.sort,
+        cc.cell_id,
+        cc.container_id,
+        cc.product_id,
+        cc.`unlock`,
+        cc.`status`,
+        cc.ordinal,
+        cc.del_flag,
+        cc.creator,
+        cc.create_name,
+        cc.create_time,
+        cc.updater,
+        cc.update_name,
+        cc.update_time,
+        cc.status_update_time,
+        cc.product_quantity,
+        cc.ceiling_quantity
+        FROM
+        t_container_cell cc
+        LEFT JOIN t_container tc ON cc.container_id = tc.container_id
+        LEFT JOIN product p ON cc.product_id = p.id
+        LEFT JOIN product_agent pa ON cc.product_id = pa.product_id AND tc.belong_id = pa.belong_id
+        WHERE
+        cc.del_flag = 0
+        AND pa.del_flag = 0
+        <if test="ids != null and ids.size > 0">
+            <foreach item="id" collection="ids" open=" AND cc.container_id IN (" separator="," close=")">
+                #{id}
+            </foreach>
+        </if>
+    </select>
+
+    <select id="searchCells" resultType="com.yunji.aggregate.model.vo.container.CabinetCellStatisticsVO">
+        SELECT p.id,
+               p.sku,
+               p.publish_status,
+               p.product_type,
+               p.product_name,
+               p.sub_title,
+               p.sale,
+               p.sale_amount,
+               IFNULL(pa.price, p.price)                   AS price,
+               IFNULL(pa.cost_price, p.cost_price)         AS cost_price,
+               IFNULL(pa.discount_price, p.discount_price) AS discount_price,
+               p.unit_amount,
+               p.grant_type,
+               p.keywords,
+               p.note,
+               p.album_pics,
+               p.detail_html,
+               p.other_attributes,
+               p.sort,
+               cc.cell_id,
+               cc.container_id,
+               cc.product_id,
+               cc.product_quantity,
+               cc.ceiling_quantity,
+               cc.`unlock`,
+               cc.`status`,
+               cc.ordinal,
+               cc.del_flag,
+               cc.creator,
+               cc.create_name,
+               cc.create_time,
+               cc.updater,
+               cc.update_name,
+               cc.update_time
+        FROM t_container_cell cc
+                 LEFT JOIN product p ON cc.product_id = p.id
+                 LEFT JOIN product_agent pa ON cc.product_id = pa.product_id
+        WHERE cc.del_flag = 0
+          AND pa.del_flag = 0
+          AND pa.belong_id = #{belongId}
+          AND cc.container_id = #{cabinetId}
+        ORDER BY cc.ordinal
+    </select>
+
+    <select id="selectCabinet" resultType="com.yunji.aggregate.model.vo.container.CabinetStatisticsVO">
+        SELECT c.*,
+        t.template_name,
+        u.agent_name,
+        su.staff_name,
+        su.staff_tel,
+        s.site_name,
+        s.province_code,
+        s.province_name,
+        s.city_code,
+        s.city_name,
+        s.county_code,
+        s.county_name,
+        s.region,
+        s.address,
+        IFNULL(o.total_count, 0) AS total_count,
+        IFNULL(o.total_amount, 0) AS total_amount
+        FROM t_container c
+        LEFT JOIN template t ON c.template_id = t.template_id
+        LEFT JOIN s_agent_user u ON c.agent_id= u.id
+        LEFT JOIN t_site s ON c.site_id = s.id
+        LEFT JOIN staff su ON c.staff_id = su.id
+        LEFT JOIN (SELECT count(*) AS total_count,
+        IFNULL(sum(actual_amount), 0) AS total_amount,
+        container_id FROM t_order
+        WHERE order_status IN (1, 2, 3, 4, 5)
+        GROUP BY container_id) o ON c.container_id = o.container_id
+        WHERE c.del_flag = 0
+        <if test="containerId != null">AND c.container_id = #{containerId}</if>
+        <if test="containerName != null">AND c.container_name LIKE concat('%', #{containerName}, '%')</if>
+        <if test="chipSn != null">AND c.chip_sn LIKE concat('%', #{chipSn}, '%')</if>
+        <if test="chipImei != null">AND c.chip_imei LIKE concat('%', #{chipImei}, '%')</if>
+        <if test="qrCode != null">AND c.qrcode LIKE concat('%', #{qrCode}, '%')</if>
+        ORDER BY c.create_time DESC
+    </select>
+
+    <select id="viewContainerList" resultType="com.yunji.aggregate.model.vo.container.CabinetViewVO">
+        SELECT
+        tms.location_id,
+        tms.location_name,
+        con.container_id,
+        con.container_name,
+        con.type_code,
+        con.online_status,
+        con.online_time,
+        con.offline_time,
+        con.sleep_status,
+        con.battle_status,
+        con.battle_level,
+        con.update_battle_time,
+        cc.product_quantity,
+        cc.ceiling_quantity
+        FROM
+        tm_site_location tms
+        LEFT JOIN
+        t_container con ON tms.location_id = con.location_id and con.del_flag = 0
+        LEFT JOIN
+        (SELECT sum(product_quantity) as product_quantity,sum(ceiling_quantity) as ceiling_quantity,container_id from
+        t_container_cell where del_flag = 0 GROUP BY container_id)
+        cc ON con.container_id = cc.container_id
+        WHERE tms.del_flag = 0 and con.container_id is not null
+        <if test="containerName != null">
+            and con.container_name like concat('%',#{containerName},'%')
+        </if>
+        <if test="onlineStatus != null">
+            and con.online_status = #{onlineStatus}
+        </if>
+        <if test="locationId != null">
+            and tms.location_id = #{locationId}
+        </if>
+        <if test="belongId != null">
+            and tms.belong_id = #{belongId}
+        </if>
+        <if test="runtimeStatus != null">
+            and con.runtime_status = #{runtimeStatus}
+        </if>
+        <if test="cellStatus != null">
+            and con.cell_status = #{cellStatus}
+        </if>
+    </select>
+
+    <select id="cabinetSpecificSearch" resultType="com.yunji.aggregate.model.vo.container.SpecificCabinetVO">
+        SELECT
+        c.container_id AS containerId,
+        c.container_name AS containerName,
+        c.online_status AS onlineStatus
+        FROM
+        t_container c
+        WHERE c.del_flag = 0
+        <if test="siteId != null">AND c.site_id = #{siteId}</if>
+        <if test="typeCode != null">AND c.type_code = #{typeCode}</if>
+        <if test="locationId != null">AND c.location_id = #{locationId}</if>
+        ORDER BY c.create_time DESC
+    </select>
+
+    <select id="selectTemplateVO" resultType="com.yunji.aggregate.model.vo.container.CabinetTemplateVO">
+        SELECT t.template_id,
+        t.template_name,
+        t.belong_id,
+        t.user_type,
+        t.user_id,
+        t.agent_id,
+        t.site_id,
+        t.type_code,
+        t.nums,
+        t.`status`,
+        t.creator,
+        t.create_name,
+        t.create_time,
+        t.updater,
+        t.update_name,
+        t.update_time
+        FROM template t
+        WHERE t.`status` = 0
+        <if test="templateId != null">AND t.template_id = #{templateId}</if>
+    </select>
+
+    <select id="selectTypeCodeByQrcode" resultType="java.lang.String">
+        SELECT type_code
+        FROM t_container
+        WHERE qrcode = #{qrcode}
+          and del_flag = 0
+    </select>
+
+    <select id="containerTemplateList" resultType="com.yunji.aggregate.model.vo.container.ContainerUseTemplateVO">
+        SELECT
+        s.site_name,
+        tm.location_name,
+        t.container_id,
+        t.container_name,
+        tc.type_name as containerTypeName,
+        t.nums as channelNums,
+        tem.template_name
+        FROM
+        t_container t,
+        t_site s,
+        tm_site_location tm,
+        t_container_type tc,
+        template tem
+        WHERE
+        t.site_id = s.id
+        AND t.location_id = tm.location_id
+        AND t.type_code = tc.type_code
+        AND t.template_id = tem.template_id
+        AND t.del_flag = 0
+        <if test="param.siteId != null">AND t.site_id = #{param.siteId}</if>
+        <if test="param.locationId != null">AND t.location_id = #{param.locationId}</if>
+        <if test="param.typeCode != null">AND t.type_code = #{param.typeCode}</if>
+    </select>
+
+    <select id="getCellsByContainerId" resultType="com.yunji.aggregate.model.vo.container.CabinetCellVO">
+        SELECT cc.cell_id,
+               cc.ordinal,
+               cc.product_id,
+               p.product_name,
+               cc.`status`,
+               cc.product_quantity
+        FROM t_container_cell cc,
+             product p
+        WHERE cc.product_id = p.id
+          AND cc.container_id = #{containerId}
+          AND cc.del_flag = 0
+    </select>
+
+    <select id="getCeilingQuantity" resultType="java.lang.Integer">
+        select ceiling_quantity
+        from tr_container_limit
+        where product_id = #{productId}
+          and type_code = #{typeCode}
+    </select>
+</mapper>

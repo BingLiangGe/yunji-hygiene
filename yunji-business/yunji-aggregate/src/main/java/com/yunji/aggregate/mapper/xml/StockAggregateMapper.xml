@@ -1,0 +1,513 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.yunji.aggregate.mapper.IStockAggregateMapper">
+
+    <select id="belongStockList" resultType="com.yunji.aggregate.model.vo.base.BelongStockStatisticsVO"
+            parameterType="com.yunji.aggregate.model.dto.base.BelongStockParam">
+        SELECT
+        b.belong_id AS belongId,
+        IFNULL(IF(belong_type = 11,au.agent_name,sit.site_name),'平台') AS belongName,
+        b.stock_status AS stockStatus,
+        (select IFNULL(sum(all_stock),0) from v3_stock_table sto where sto.belong_id = b.belong_id) AS allStock,
+        (select IFNULL(sum(frozen_stock),0) from v3_stock_table sto where sto.belong_id = b.belong_id) AS frozenStock,
+        (select IFNULL(sum(disable_stock),0) from v3_stock_table sto where sto.belong_id = b.belong_id) AS disableStock,
+        (select IFNULL(sum(usable_stock),0) from v3_stock_table sto where sto.belong_id = b.belong_id) AS usableStock
+        FROM
+        v3_belong b
+        LEFT JOIN
+        s_agent_user au ON b.agent_id = au.id
+        LEFT JOIN
+        t_site sit ON b.site_id = sit.id
+        LEFT JOIN
+        sys_user usr ON b.belong_id = usr.belong_id
+        WHERE
+        b.del_flag = 0
+        AND usr.main_account = 1
+        <if test="belongIds != null and belongIds.length > 0">
+            AND b.belong_id IN
+            <foreach collection="belongIds" item="belongId" open="(" close=")" separator=",">
+                #{belongId}
+            </foreach>
+        </if>
+        <if test="stockStatus != null">AND b.stock_status = #{stockStatus}</if>
+        ORDER BY
+        <if test="allStockOrder != null">
+            <if test="allStockOrder == 0">allStock ,</if>
+            <if test="allStockOrder == 1">allStock DESC ,</if>
+        </if>
+        <if test="frozenStockOrder != null">
+            <if test="frozenStockOrder == 0">frozenStock ,</if>
+            <if test="frozenStockOrder == 1">frozenStock DESC ,</if>
+        </if>
+        <if test="disableStockOrder != null">
+            <if test="disableStockOrder == 0">disableStock ,</if>
+            <if test="disableStockOrder == 1">disableStock DESC ,</if>
+        </if>
+        <if test="usableStockOrder != null">
+            <if test="usableStockOrder == 0">usableStock ,</if>
+            <if test="usableStockOrder == 1">usableStock DESC ,</if>
+        </if>
+        b.belong_id
+    </select>
+
+    <select id="searchStockList" resultType="com.yunji.aggregate.model.vo.stock.StockStatisticsVO">
+        SELECT
+        pro.product_name AS productName,
+        pro.album_pics AS albumPics,
+        pro.product_type AS productType,
+        pro.sku,
+        pro.cost_price AS costPrice,
+
+        vut.unit_id AS unitId,
+        vut.unit_name AS unitName,
+
+        vst.product_id AS productId,
+        vst.stock_id AS stockId,
+        vst.belong_id AS belongId,
+        vst.all_stock AS allStock,
+        vst.usable_stock AS usableStock,
+        vst.disable_stock AS disableStock,
+        vst.frozen_stock AS frozenStock,
+        vst.warm_value AS warmValue,
+        vst.del_flag AS delFlag,
+        vst.creator AS creator,
+        vst.create_name AS createName,
+        vst.create_time AS createTime,
+        vst.updater AS updater,
+        vst.update_name AS updateName,
+        vst.update_time AS updateTime,
+        ss.status AS warmStatus
+        FROM
+        v3_stock_table vst
+        LEFT JOIN product pro ON vst.product_id = pro.id
+        LEFT JOIN v3_unit_table vut ON pro.unit_id = vut.unit_id
+        LEFT JOIN (select if(usable_stock - warm_value > 0,0,1) AS status,product_id,belong_id from v3_stock_table where
+        del_flag = 0) ss ON ss.belong_id = vst.belong_id and ss.product_id =vst.product_id
+        WHERE vst.del_flag = 0
+        <if test="stockId != null">AND vst.stock_id = #{stockId}</if>
+        <if test="productId != null">AND vst.product_id = #{productId}</if>
+        <if test="sku != null and sku != ''">AND pro.sku = #{sku}</if>
+        <if test="belongId != null">AND vst.belong_id = #{belongId}</if>
+        <if test="productName != null and productName != ''">AND pro.product_name LIKE concat('%', #{productName},
+            '%')
+        </if>
+        <if test="productType != null">AND pro.product_type = #{productType}</if>
+        <if test="warmStatus != null">AND ss.status = #{warmStatus}</if>
+        ORDER BY
+        <if test="allStockOrder != null">
+            <if test="allStockOrder == 0">allStock ,</if>
+            <if test="allStockOrder == 1">allStock DESC ,</if>
+        </if>
+        <if test="frozenStockOrder != null">
+            <if test="frozenStockOrder == 0">frozenStock ,</if>
+            <if test="frozenStockOrder == 1">frozenStock DESC ,</if>
+        </if>
+        <if test="disableStockOrder != null">
+            <if test="disableStockOrder == 0">disableStock ,</if>
+            <if test="disableStockOrder == 1">disableStock DESC ,</if>
+        </if>
+        <if test="usableStockOrder != null">
+            <if test="usableStockOrder == 0">usableStock ,</if>
+            <if test="usableStockOrder == 1">usableStock DESC ,</if>
+        </if>
+        vst.create_time desc
+    </select>
+
+    <select id="searchAllocateList" resultType="com.yunji.aggregate.model.vo.stock.AllocateTicketStatisticsVO">
+        SELECT vat.allocate_id AS allocateId,
+        vat.allocate_code AS allocateCode,
+        vat.belong_id AS belongId,
+        vat.out_belong_id AS outBelongId,
+        vat.into_belong_id AS intoBelongId,
+        vat.allocate_status AS allocateStatus,
+        IFNULL(inf.amount, 0) AS allocateAmount,
+        vat.remark,
+        vat.apply_time AS applyTime,
+        vat.del_flag AS delFlag,
+        vat.remarks,
+        vat.creator,
+        vat.create_name AS createName,
+        vat.create_time AS createTime,
+        vat.updater,
+        vat.update_name AS updateName,
+        vat.update_time AS updateTime
+        FROM v3_allocate_ticket vat
+        LEFT JOIN (SELECT SUM(allocate_amount) AS amount, allocate_code
+        FROM v3_allocate_info
+        WHERE del_flag = 0
+        GROUP BY allocate_code) inf ON vat.allocate_code = inf.allocate_code
+        WHERE vat.del_flag = 0
+        <if test="allocateId != null">AND vat.allocate_id = #{allocateId}</if>
+        <if test="allocateCode != null and allocateCode != ''">AND vat.allocate_code = #{allocateCode}</if>
+        <if test="belongId != null">AND vat.belong_id = #{belongId}</if>
+        <if test="draftBelongId != null">AND (vat.allocate_status NOT IN (0) OR (vat.allocate_status = 0 AND
+            vat.belong_id = #{draftBelongId}))
+        </if>
+
+        <if test="allocateStatus != null ">AND vat.allocate_status = #{allocateStatus}</if>
+        <if test="startTime != null and startTime != ''">AND DATE_FORMAT(vat.apply_time,'%y-%m-%d') &gt;=
+            DATE_FORMAT(#{startTime},'%y-%m-%d')
+        </if>
+        <if test="closeTime != null and closeTime != ''">AND DATE_FORMAT(vat.apply_time,'%y-%m-%d') &lt;=
+            DATE_FORMAT(#{closeTime},'%y-%m-%d')
+        </if>
+        ORDER BY FIELD(vat.allocate_status,0) desc,vat.create_time desc
+    </select>
+
+    <select id="searchDiscardList" resultType="com.yunji.aggregate.model.vo.stock.DiscardTicketStatisticsVO">
+        SELECT vdt.discard_id AS discardId,
+        vdt.discard_code AS discardCode,
+        inf.amount AS discard_amount,
+        vdt.repair_id AS repairId,
+        vdt.repair_code AS repairCode,
+        vdt.belong_id AS belongId,
+        vdt.out_belong_id AS outBelongId,
+        vdt.apply_id AS applyId,
+        vdt.apply_belong_id AS applyBelongId,
+        vdt.apply_name AS applyName,
+        vdt.apply_belong_name AS applyBelongName,
+        vdt.apply_time AS applyTime,
+        vdt.audit_id AS auditId,
+        vdt.audit_belong_id AS auditBelongId,
+        vdt.audit_name AS auditName,
+        vdt.audit_belong_name AS auditBelongName,
+        vdt.audit_time AS auditTime,
+        vdt.audit_status AS auditStatus,
+        vdt.discard_status AS discardStatus,
+        vdt.album_pics AS albumPics,
+        vdt.reason,
+        vdt.remark,
+        vdt.del_flag AS delFlag,
+        vdt.remarks,
+        vdt.creator,
+        vdt.create_name AS createName,
+        vdt.create_time AS createTime,
+        vdt.updater,
+        vdt.update_name AS updateName,
+        vdt.update_time AS updateTime
+        FROM v3_discard_ticket vdt
+        LEFT JOIN (SELECT SUM(discard_amount) AS amount, discard_code
+        FROM v3_discard_info
+        WHERE del_flag = 0
+        GROUP BY discard_code) inf ON vdt.discard_code = inf.discard_code
+        WHERE vdt.del_flag = 0
+        <if test="code != null and code != ''">AND (vdt.discard_code = #{code} OR vdt.repair_code = #{code})</if>
+        <if test="discardId != null">AND vdt.discard_id = #{discardId}</if>
+        <if test="discardCode != null and discardCode != ''">AND vdt.discard_code = #{discardCode}</if>
+        <if test="belongId != null">AND vdt.belong_id = #{belongId}</if>
+        <if test="draftBelongId != null">AND (vdt.discard_status NOT IN (0) OR (vdt.discard_status = 0 and vdt.belong_id
+            =
+            #{draftBelongId}))
+        </if>
+        <if test="auditStatus != null ">AND vdt.audit_status = #{auditStatus}</if>
+        <if test="discardStatus != null">AND vdt.discard_status = #{discardStatus}</if>
+        <if test="startTime != null and startTime != ''">AND DATE_FORMAT(vdt.apply_time,'%y-%m-%d') &gt;=
+            DATE_FORMAT(#{startTime},'%y-%m-%d')
+        </if>
+        <if test="closeTime != null and closeTime != ''">AND DATE_FORMAT(vdt.apply_time,'%y-%m-%d') &lt;=
+            DATE_FORMAT(#{closeTime},'%y-%m-%d')
+        </if>
+        ORDER BY FIELD(vdt.discard_status,0) desc,vdt.create_time desc
+    </select>
+
+    <select id="searchRepairList" resultType="com.yunji.aggregate.model.vo.stock.RepairTicketStatisticsVO">
+        SELECT vrt.repair_id AS repairId,
+        vrt.repair_code AS repairCode,
+        vrt.discard_id AS discardId,
+        vrt.discard_code AS discardCode,
+        vrt.belong_id AS belongId,
+        vrt.out_belong_id AS outBelongId,
+        vrt.into_belong_id AS intoBelongId,
+        vrt.repair_status AS repairStatus,
+        inf.amount AS repairAmount,
+        vrt.album_pics AS albumPics,
+        vrt.apply_id AS applyId,
+        vrt.apply_belong_id AS applyBelongId,
+        vrt.apply_name AS applyName,
+        vrt.apply_belong_name AS applyBelongName,
+        vrt.apply_time AS applyTime,
+        vrt.audit_id AS auditId,
+        vrt.audit_belong_id AS auditBelongId,
+        vrt.audit_name AS auditName,
+        vrt.audit_belong_name AS auditBelongName,
+        vrt.audit_time AS auditTime,
+        vrt.audit_status AS auditStatus,
+        vrt.handle_type AS handleType,
+        vrt.remark,
+        vrt.reason,
+        vrt.del_flag AS delFlag,
+        vrt.remarks,
+        vrt.creator,
+        vrt.create_time AS createTime,
+        vrt.create_name AS createName,
+        vrt.updater,
+        vrt.update_time AS updateTime,
+        vrt.update_name AS updateName
+        FROM v3_repair_ticket vrt
+        LEFT JOIN (SELECT SUM(repair_amount) AS amount, repair_code
+        FROM v3_repair_info
+        WHERE del_flag = 0
+        GROUP BY repair_code) inf ON inf.repair_code = vrt.repair_code
+        WHERE vrt.del_flag = 0
+        <if test="repairId != null">AND vrt.repair_id = #{repairId}</if>
+        <if test="repairCode != null and repairCode != ''">AND vrt.repair_code = #{repairCode}</if>
+        <if test="auditStatus != null ">AND vrt.audit_status = #{auditStatus}</if>
+        <if test="handleType != null ">AND vrt.handle_type = #{handleType}</if>
+        <if test="belongId != null">AND vrt.belong_id = #{belongId}</if>
+        <if test="draftBelongId != null">AND (vrt.repair_status NOT IN (0) OR (vrt.repair_status = 0 and vrt.belong_id =
+            #{draftBelongId}))
+        </if>
+        <if test="repairStatus != null ">AND vrt.repair_status = #{repairStatus}</if>
+        <if test="startTime != null and startTime != ''">AND DATE_FORMAT(vrt.apply_time,'%y-%m-%d') &gt;=
+            DATE_FORMAT(#{startTime},'%y-%m-%d')
+        </if>
+        <if test="closeTime != null and closeTime != ''">AND DATE_FORMAT(vrt.apply_time,'%y-%m-%d') &lt;=
+            DATE_FORMAT(#{closeTime},'%y-%m-%d')
+        </if>
+        ORDER BY FIELD(vrt.repair_status,0) desc,vrt.create_time desc
+    </select>
+
+    <select id="searchStockTakeList" resultType="com.yunji.aggregate.model.vo.stock.StockTakeStatisticsVO">
+        SELECT vst.stocktake_id AS stocktakeId,
+        vst.stocktake_code AS stocktakeCode,
+        vst.stocktake_title AS stocktakeTitle,
+        vst.stocktake_type AS stocktakeType,
+        vst.stocktake_status AS stocktakeStatus,
+        vst.belong_id AS belongId,
+        vst.product_type AS productType,
+        vst.apply_id AS applyId,
+        vst.apply_belong_id AS applyBelongId,
+        vst.apply_name AS applyName,
+        vst.apply_belong_name AS applyBelongName,
+        vst.apply_time AS applyTime,
+        vst.start_time AS startTime,
+        vst.audit_id AS auditId,
+        vst.audit_belong_id AS auditBelongId,
+        vst.audit_name AS auditName,
+        vst.audit_belong_name AS auditBelongName,
+        vst.audit_time AS auditTime,
+        vst.audit_status AS auditStatus,
+        vst.commit_time AS commitTime,
+        IFNULL(m.more, 0) AS moreAmount,
+        IFNULL(l.less, 0) AS lessAmount,
+        vst.reason,
+        vst.remark,
+        vst.del_flag AS delFlag,
+        vst.remarks,
+        vst.creator,
+        vst.create_name AS createName,
+        vst.create_time AS createTime,
+        vst.updater,
+        vst.update_name AS updateName,
+        vst.update_time AS updateTime
+        FROM v3_stocktake_table vst
+        LEFT JOIN
+        (SELECT SUM(stocktake_deviate) as more, stocktake_code
+        FROM v3_stocktake_info
+        WHERE stocktake_result = 1
+        GROUP BY stocktake_code) m ON m.stocktake_code = vst.stocktake_code
+        LEFT JOIN
+        (SELECT SUM(stocktake_deviate) as less, stocktake_code
+        FROM v3_stocktake_info
+        WHERE stocktake_result = 2
+        GROUP BY stocktake_code) l ON l.stocktake_code = vst.stocktake_code
+        WHERE vst.del_flag = 0
+        <if test="stocktakeId != null">AND vst.stocktake_id = #{stocktakeId}</if>
+        <if test="stocktakeCode != null and stocktakeCode != ''">AND vst.stocktake_code = #{stocktakeCode}</if>
+        <if test="stocktakeTitle != null and stocktakeTitle != ''">AND vst.stocktake_title LIKE
+            CONCAT('%',#{stocktakeTitle},'%')
+        </if>
+        <if test="stocktakeType != null">AND vst.stocktake_type = #{stocktakeType}</if>
+        <if test="stocktakeStatus != null ">AND vst.stocktake_status = #{stocktakeStatus}</if>
+        <if test="belongId != null">AND vst.belong_id = #{belongId}</if>
+        <if test="draftBelongId != null">AND (vst.stocktake_status NOT IN (0) OR (vst.stocktake_status = 0 and
+            vst.belong_id = #{draftBelongId}))
+        </if>
+        <if test="auditStatus != null">AND vst.audit_status = #{auditStatus}</if>
+        <if test="startTime != null and startTime != ''">AND DATE_FORMAT(vst.commit_time,'%y-%m-%d')
+            &gt;= DATE_FORMAT(#{startTime},'%y-%m-%d')
+        </if>
+        <if test="closeTime != null and closeTime != ''">AND DATE_FORMAT(vst.commit_time,'%y-%m-%d')
+            &lt;= DATE_FORMAT(#{closeTime},'%y-%m-%d')
+        </if>
+        ORDER BY FIELD(vst.stocktake_status,0) desc, create_time DESC
+    </select>
+
+    <select id="searchStorageTicketList" resultType="com.yunji.aggregate.model.vo.stock.StorageTicketStatisticsVO">
+        SELECT vst.ticket_id AS ticketId,
+        vst.ticket_code AS ticketCode,
+        vst.product_type AS productType,
+        vst.business_id AS businessId,
+        vst.business_type AS businessType,
+        vst.business_code AS businessCode,
+        vst.storage_status AS storageStatus,
+        vst.storage_type AS storageType,
+        vst.express_id AS expressId,
+        vst.operate_id AS operateId,
+        vst.operate_name AS operateName,
+        vst.operate_time AS operateTime,
+        vst.belong_id AS belongId,
+        vst.album_pics AS albumPics,
+        vst.remark,
+
+        ex.express_company AS expressCompany,
+        ex.express_code AS expressCode,
+        ex.express_amount AS expressAmount,
+
+        IFNULL(exp.expect_quantity, 0) AS expectQuantity,
+        IFNULL(act.actual_quantity, 0) AS actualQuantity,
+        vst.operate_status AS operateStatus,
+
+        vst.del_flag AS delFlag,
+        vst.deletable,
+        vst.remarks,
+        vst.creator,
+        vst.create_name AS createName,
+        vst.create_time AS createTime,
+        vst.updater,
+        vst.update_name AS updateName,
+        vst.update_time AS updateTime
+
+        FROM v3_storage_ticket vst
+        LEFT JOIN (SELECT SUM(expect_quantity) AS expect_quantity, ticket_code
+        FROM v3_storage_records
+        GROUP BY ticket_code) exp ON vst.ticket_code = exp.ticket_code
+        LEFT JOIN (SELECT SUM(actual_quantity) AS actual_quantity, ticket_code
+        FROM v3_storage_records
+        GROUP BY ticket_code) act ON vst.ticket_code = act.ticket_code
+        LEFT JOIN v3_express ex ON vst.express_id = ex.express_id
+        WHERE vst.del_flag = 0
+        <if test="code != null and code != ''">AND (vst.ticket_code = #{code} OR vst.business_code = #{code})</if>
+        <if test="expressStatus != null and expressStatus == 1">and (vst.business_type IN (1,2,6,7) and
+            vst.storage_status IN (2,3) and vst.operate_status = 0 and vst.storage_type = 2)
+        </if>
+        <if test="useStatus != null">AND vst.use_status = #{useStatus}</if>
+        <if test="ticketId != null">AND vst.ticket_id = #{ticketId}</if>
+        <if test="ticketCode != null and ticketCode != ''">AND vst.ticket_code = #{ticketCode}</if>
+        <if test="businessType != null">AND vst.business_type = #{businessType}</if>
+        <if test="businessCode != null and businessCode != ''">AND vst.business_code = #{businessCode}</if>
+        <if test="storageType != null">AND vst.storage_type = #{storageType}</if>
+        <if test="storageStatus != null">AND vst.storage_status = #{storageStatus}</if>
+        <if test="startTime != null and startTime != ''">AND DATE_FORMAT(vst.operate_time,'%y-%m-%d') &gt;=
+            DATE_FORMAT(#{startTime},'%y-%m-%d')
+        </if>
+        <if test="closeTime != null and closeTime != ''">AND DATE_FORMAT(vst.operate_time,'%y-%m-%d') &lt;=
+            DATE_FORMAT(#{closeTime},'%y-%m-%d')
+        </if>
+        ORDER BY vst.create_time desc
+    </select>
+
+    <select id="searchRecordsList" resultType="com.yunji.aggregate.model.vo.stock.StorageRecordsStatisticsVO">
+        SELECT vst.ticket_id AS ticketId,
+        vst.ticket_code AS ticketCode,
+        vst.business_id AS businessId,
+        vst.business_code AS businessCode,
+        vst.business_type AS businessType,
+        vst.belong_id AS belongId,
+
+        pro.id AS productId,
+        pro.sku AS productSku,
+        pro.product_name AS productName,
+        pro.album_pics AS albumPics,
+        pro.product_type AS productType,
+
+        vut.unit_id AS unitId,
+        vut.unit_name AS unitName,
+
+        vsr.record_id AS recordId,
+        vsr.expect_quantity AS expectQuantity,
+        vsr.actual_quantity AS actualQuantity,
+        vsr.operate_time AS operateTime,
+        vsr.storage_type AS storageType,
+        vsr.remark,
+        vsr.remarks,
+        vsr.del_flag AS delFlag,
+        vsr.creator,
+        vsr.create_name AS createName,
+        vsr.create_time AS createTime,
+        vsr.updater,
+        vsr.update_name AS updateName,
+        vsr.update_time AS updateTime
+        FROM v3_storage_records vsr
+        LEFT JOIN v3_storage_ticket vst ON vsr.ticket_code = vst.ticket_code
+        LEFT JOIN product pro ON vsr.product_id = pro.id
+        LEFT JOIN v3_unit_table vut ON vsr.unit_id = vut.unit_id
+        WHERE vsr.del_flag = 0
+        <if test="storageStatus != null">AND vst.storage_status IN
+            <foreach collection="storageStatus" item="status" open="(" close=")" separator=",">
+                #{status}
+            </foreach>
+        </if>
+        <if test="code != null and code != ''">AND (vst.ticket_code = #{code} OR vst.business_code = #{code})</if>
+        <if test="recordId != null">AND vsr.record_id = #{recordId}</if>
+        <if test="ticketId != null">AND vsr.ticket_id = #{ticketId}</if>
+        <if test="ticketCode != null and ticketCode != ''">AND vsr.ticket_code = #{ticketCode}</if>
+        <if test="businessType != null">AND vst.business_type = #{businessType}</if>
+        <if test="storageType != null">AND vst.storage_type = #{storageType}</if>
+        <if test="productType != null">AND pro.product_type = #{productType}</if>
+        <if test="productSku != null and productSku != ''">AND pro.sku = #{productSku}</if>
+        <if test="productName != null and productName != ''">AND pro.product_name LIKE CONCAT('%',#{productName},'%')
+        </if>
+        <if test="startTime != null and startTime != ''">AND DATE_FORMAT(vsr.operate_time,'%y-%m-%d') &gt;=
+            DATE_FORMAT(#{startTime},'%y-%m-%d')
+        </if>
+        <if test="closeTime != null and closeTime != ''">AND DATE_FORMAT(vsr.operate_time,'%y-%m-%d') &lt;=
+            DATE_FORMAT(#{closeTime},'%y-%m-%d')
+        </if>
+        ORDER BY vst.create_time desc
+    </select>
+
+
+    <select id="searchStockTableField" resultType="java.lang.String">
+        SELECT
+        DISTINCT ${searchField}
+        FROM
+        v3_stock_table vst
+        LEFT JOIN
+        product pro ON vst.product_id = pro.id
+        LEFT JOIN
+        v3_belong b ON vst.belong_id = b.belong_id
+        WHERE
+        vst.del_flag = 0
+        AND b.del_flag = 0
+        AND pro.del_flag = 0
+        <if test="belongId != null">AND b.belong_id = #{belongId}</if>
+        <if test="productName != null and productName != ''">AND pro.product_name LIKE CONCAT('%',#{productName},'%')
+        </if>
+        <if test="belongName != null and belongName != ''">AND b.belong_name LIKE CONCAT('%',#{belongName},'%')</if>
+        <if test="parentId != null">AND b.parent_id = #{parentId}</if>
+        <if test="belongIds != null and belongIds.length > 0">AND b.belong_id IN
+            <foreach collection="belongIds" item="belongId" separator="," open="(" close=")">
+                #{belongId}
+            </foreach>
+        </if>
+    </select>
+
+    <select id="searchStorageRecordsTableField" resultType="java.lang.String">
+        SELECT
+        DISTINCT ${searchField}
+        FROM
+        v3_storage_records vsr
+        LEFT JOIN
+        product pro ON vsr.product_id = pro.id
+        LEFT JOIN
+        v3_belong b ON b.belong_id = vsr.belong_id
+        WHERE
+        vsr.del_flag = 0
+        AND pro.del_flag = 0
+        AND b.del_flag = 0
+        <if test="belongId != null">AND b.belong_id = #{belongId}</if>
+        <if test="parentId != null">AND b.parent_id = #{parentId}</if>
+        <if test="productName != null and productName != ''">AND pro.product_name LIKE CONCAT('%',#{productName},'%')
+        </if>
+        <if test="belongName != null and belongName != ''">AND b.belong_name LIKE CONCAT('%'#{belongName},'%')</if>
+        <if test="belongIds != null and belongIds.length > 0">AND b.belong_id IN
+            <foreach collection="belongIds" item="belongId" separator="," open="(" close=")">
+                #{belongId}
+            </foreach>
+        </if>
+    </select>
+
+</mapper>

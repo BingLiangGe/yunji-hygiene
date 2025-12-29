@@ -1,0 +1,164 @@
+# 数据源配置
+spring:
+  # redis 配置
+  redis:
+    # 地址（建议走内网/域名，并用环境变量）
+    host: ${REDIS_HOST:127.0.0.1}
+    # 端口，默认为6379
+    port: ${REDIS_PORT:6379}
+    # 数据库索引
+    database: ${REDIS_DB:0}
+    # 密码（敏感）
+    password: ${REDIS_PASSWORD:}
+    # 连接超时时间
+    timeout: ${REDIS_TIMEOUT:50000}
+    lettuce:
+      pool:
+        min-idle: ${REDIS_POOL_MIN_IDLE:0}
+        max-idle: ${REDIS_POOL_MAX_IDLE:8}
+        max-active: ${REDIS_POOL_MAX_ACTIVE:8}
+        max-wait: ${REDIS_POOL_MAX_WAIT:-1ms}
+
+  rabbitmq:
+    host: ${RABBITMQ_HOST:127.0.0.1}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:}
+    password: ${RABBITMQ_PASSWORD:}
+    listener:
+      simple:
+        concurrency: ${RABBITMQ_CONCURRENCY:1}
+        max-concurrency: ${RABBITMQ_MAX_CONCURRENCY:1}
+        prefetch: ${RABBITMQ_PREFETCH:10}
+        acknowledge-mode: ${RABBITMQ_ACK_MODE:auto}
+        default-requeue-rejected: ${RABBITMQ_REQUEUE:false}
+        retry:
+          enabled: ${RABBITMQ_RETRY_ENABLED:true}
+          max-attempts: ${RABBITMQ_RETRY_MAX_ATTEMPTS:5}
+          initial-interval: ${RABBITMQ_RETRY_INITIAL_INTERVAL:1500}
+          multiplier: ${RABBITMQ_RETRY_MULTIPLIER:1.2}
+          max-interval: ${RABBITMQ_RETRY_MAX_INTERVAL:6000}
+
+  datasource:
+    type: com.alibaba.druid.pool.DruidDataSource
+    driverClassName: com.mysql.cj.jdbc.Driver
+    druid:
+      # 主库数据源
+      master:
+        url: ${DB_MASTER_URL:jdbc:mysql://127.0.0.1:3306/hygiene?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=true&serverTimezone=GMT%2B8}
+        username: ${DB_MASTER_USERNAME:}
+        password: ${DB_MASTER_PASSWORD:}
+      # 从库数据源
+      slave:
+        enabled: ${DB_SLAVE_ENABLED:false}
+        url: ${DB_SLAVE_URL:}
+        username: ${DB_SLAVE_USERNAME:}
+        password: ${DB_SLAVE_PASSWORD:}
+
+      initialSize: ${DRUID_INITIAL_SIZE:5}
+      minIdle: ${DRUID_MIN_IDLE:10}
+      maxActive: ${DRUID_MAX_ACTIVE:20}
+      maxWait: ${DRUID_MAX_WAIT:60000}
+      connectTimeout: ${DRUID_CONNECT_TIMEOUT:30000}
+      socketTimeout: ${DRUID_SOCKET_TIMEOUT:60000}
+      timeBetweenEvictionRunsMillis: ${DRUID_EVICTION_RUN_MS:60000}
+      minEvictableIdleTimeMillis: ${DRUID_MIN_EVICTABLE_IDLE_MS:300000}
+      maxEvictableIdleTimeMillis: ${DRUID_MAX_EVICTABLE_IDLE_MS:900000}
+      validationQuery: ${DRUID_VALIDATION_QUERY:SELECT 1 FROM DUAL}
+      testWhileIdle: ${DRUID_TEST_WHILE_IDLE:true}
+      testOnBorrow: ${DRUID_TEST_ON_BORROW:false}
+      testOnReturn: ${DRUID_TEST_ON_RETURN:false}
+
+      webStatFilter:
+        enabled: ${DRUID_WEB_STAT_ENABLED:true}
+
+      statViewServlet:
+        enabled: ${DRUID_STAT_VIEW_ENABLED:true}
+        allow: ${DRUID_STAT_ALLOW:}
+        url-pattern: ${DRUID_STAT_URL_PATTERN:/druid/*}
+        # 控制台管理用户名和密码（敏感）
+        login-username: ${DRUID_STAT_LOGIN_USERNAME:}
+        login-password: ${DRUID_STAT_LOGIN_PASSWORD:}
+
+      filter:
+        stat:
+          enabled: ${DRUID_FILTER_STAT_ENABLED:true}
+          log-slow-sql: ${DRUID_LOG_SLOW_SQL:true}
+          slow-sql-millis: ${DRUID_SLOW_SQL_MS:1000}
+          merge-sql: ${DRUID_MERGE_SQL:true}
+        wall:
+          config:
+            multi-statement-allow: ${DRUID_WALL_MULTI_STATEMENT_ALLOW:true}
+
+# swagger
+knife4j:
+  enable: ${KNIFE4J_ENABLE:true}
+  production: ${KNIFE4J_PRODUCTION:false}
+
+# token配置（敏感：secret）
+token:
+  expireTime: ${TOKEN_EXPIRE_TIME:1}
+  header: ${TOKEN_HEADER:Authorization}
+  secret: ${TOKEN_SECRET:}
+
+yunji:
+  profile: ${YUNJI_PROFILE:/app/runtime/hygiene/webapp/download}
+  host: ${YUNJI_HOST:https://example.com}
+  environment: ${YUNJI_ENVIRONMENT:T}
+
+# 支付宝（敏感：privateKey）
+alipay:
+  callback:
+    payable: ${ALIPAY_CALLBACK_PAYABLE:https://example.com/prod-api/callback/alipay/pay}
+    transfer: ${ALIPAY_CALLBACK_TRANSFER:https://example.com/prod-api/api/callback/alipay/transfer}
+    refund: ${ALIPAY_CALLBACK_REFUND:https://example.com/prod-api/callback/alipay/refund}
+  apply:
+    appid: ${ALIPAY_APPID:}
+    privateKey: ${ALIPAY_PRIVATE_KEY:}
+
+# 微信（敏感：secret）
+wechat:
+  member:
+    appid: ${WECHAT_MEMBER_APPID:}
+    secret: ${WECHAT_MEMBER_SECRET:}
+  staff:
+    appid: ${WECHAT_STAFF_APPID:}
+    secret: ${WECHAT_STAFF_SECRET:}
+  callback:
+    payable: ${WECHAT_CALLBACK_PAYABLE:https://example.com/prod-api/api/callback/wechat/pay}
+    refund: ${WECHAT_CALLBACK_REFUND:https://example.com/prod-api/api/callback/wechat/refund}
+    payout: ${WECHAT_CALLBACK_PAYOUT:https://example.com/prod-api/api/callback/wechat/transfer}
+    qrcode: ${WECHAT_CALLBACK_QRCODE:none}
+  credential:
+    refresh: ${WECHAT_CREDENTIAL_REFRESH:true}
+
+device:
+  url: ${DEVICE_URL:http://127.0.0.1:62521/device/hygiene}
+
+expire:
+  ttl:
+    order: ${EXPIRE_TTL_ORDER:300}
+    scale: ${EXPIRE_TTL_SCALE:3}
+    delivered: ${EXPIRE_TTL_DELIVERED:5}
+    transfer: ${EXPIRE_TTL_TRANSFER:2}
+
+weblog:
+  baseUrl: ${WEBLOG_BASE_URL:https://example.com/}
+  detailLogListUrl: ${WEBLOG_DETAIL_LOG_LIST_URL:/admin/detail_log_list}
+  modifyInfoUrl: ${WEBLOG_MODIFY_INFO_URL:/admin/modify_info}
+
+codePrefix:
+  order: ${CODE_PREFIX_ORDER:T}
+
+aj:
+  captcha:
+    cache-type: ${AJ_CAPTCHA_CACHE_TYPE:redis}
+    type: ${AJ_CAPTCHA_TYPE:blockPuzzle}
+    water-mark: ${AJ_CAPTCHA_WATER_MARK:Yunji}
+    slip-offset: ${AJ_CAPTCHA_SLIP_OFFSET:5}
+    aes-status: ${AJ_CAPTCHA_AES_STATUS:true}
+    # 这个是本地路径，不算密钥，但建议也用环境变量（不同环境会变）
+    jigsaw: ${AJ_CAPTCHA_JIGSAW_PATH:D:/yzm/captha}
+
+logging:
+  level:
+    p6spy: ${LOG_LEVEL_P6SPY:info}

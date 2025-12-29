@@ -1,0 +1,5 @@
+1 t_order删除open_nums ordinal  manager_id  manager_name 商品相关manager_phone改为 site_tel  open_cabinet改成了ack
+2 t_container删除shape_id shape_name template_name agent_name manager_name staff_name
+3 货柜类型合并货柜外形
+4 模板删除货柜外形添加货柜类型 然后manager_id改为site_id
+目标：快做完项目时改掉CabinetCellBO

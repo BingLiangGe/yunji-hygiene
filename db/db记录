@@ -1,0 +1,23 @@
+2.4
+ALTER TABLE tl_ct_container_scan ADD COLUMN `click_buy` int DEFAULT 0 COMMENT '是否点击购买 0-否 1-是'  AFTER `imei`;
+ALTER TABLE t_container ADD COLUMN `repair_status` int DEFAULT 0 COMMENT '0-运营中 1-维修中'  AFTER `location_id`;
+ALTER TABLE s_alliance ADD COLUMN `contact_status` int DEFAULT 0 COMMENT '联系状态 0-未联系 1-电话联系'  AFTER `alliance_status`;
+
+ALTER TABLE t_container ADD COLUMN `prev_version` varchar(32) COMMENT '上个版本号'  AFTER `version`;
+
+ALTER TABLE tb_upgrade_info ADD COLUMN `prev_version` varchar(32) COMMENT '上个版本号'  AFTER `version`;
+
+2.5
+ALTER TABLE v3_belong ADD COLUMN `recharge_amount` decimal(16,4) DEFAULT '0.0000' COMMENT '充值金额' AFTER `refund_amount`;
+ALTER TABLE `tl_ct_container_scan` ADD COLUMN `new_user` INT DEFAULT 0 COMMENT '是否为新用户 0-否 1-是';
+ALTER TABLE member ADD COLUMN `scan_time` datetime DEFAULT NULL COMMENT '最后一次扫码时间' AFTER create_time;
+ALTER TABLE member ADD COLUMN `order_time` datetime DEFAULT NULL COMMENT '最后一次下单时间' AFTER scan_time;
+
+UPDATE member m LEFT JOIN (SELECT MAX(pay_time) time,member_id FROM t_order GROUP BY member_id) b ON m.id = b.member_id SET m.order_time = b.time;
+UPDATE member m LEFT JOIN (SELECT MAX(create_time) time, scan_user_id FROM tl_ct_container_scan GROUP BY scan_user_id) b ON m.id = b.scan_user_id SET m.scan_time = b.time;
+
+
+
+2.6
+-- 将 `tl_ct_container_scan` 表中的 `scan_phone` 列的排序规则改为与 `member.phone` 一致
+ALTER TABLE tl_ct_container_scan MODIFY scan_phone VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;

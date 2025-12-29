@@ -1,0 +1,11 @@
+delete from v3_express;
+delete from v3_allocate_ticket;
+delete from v3_allocate_info;
+delete from v3_discard_ticket;
+delete from v3_discard_info;
+delete from v3_repair_ticket;
+delete from v3_repair_info;
+delete from v3_stocktake_table;
+delete from v3_stocktake_info;
+delete from v3_storage_records;
+delete from v3_storage_ticket;

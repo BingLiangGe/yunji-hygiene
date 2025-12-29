@@ -1,0 +1,16 @@
+delete from t_order;
+delete from t_order_detail;
+delete from t_order_ordinal;
+delete from t_order_scale;
+delete from tr_cp_coupon_order;
+delete from t_trade;
+delete from t_order_scale;
+delete from t_refund;
+delete from t_refund_detail;
+delete from t_payout;
+
+update staff set earn_amount=0,cash_amount=0,remain_amount=0,frozen_amount=0,refund_amount=0;
+update v3_belong set earn_amount=0,cash_amount=0,remain_amount=0,frozen_amount=0,refund_amount=0;
+
+
+delete from t_order_product;

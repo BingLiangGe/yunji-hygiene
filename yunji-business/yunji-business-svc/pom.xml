@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <artifactId>yunji-business</artifactId>
+        <groupId>com.yunji</groupId>
+        <version>1.0.1</version>
+    </parent>
+
+    <artifactId>yunji-business-svc</artifactId>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.yunji</groupId>
+            <artifactId>yunji-business-api</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.yunji</groupId>
+            <artifactId>yunji-system</artifactId>
+        </dependency>
+
+        <!-- 定时任务-->
+        <dependency>
+            <groupId>com.yunji</groupId>
+            <artifactId>yunji-quartz</artifactId>
+        </dependency>
+        <!-- 微信支付 -->
+        <!--        <dependency>-->
+        <!--            <groupId>com.github.wechatpay-apiv3</groupId>-->
+        <!--            <artifactId>wechatpay-apache-httpclient</artifactId>-->
+        <!--        </dependency>-->
+        <!-- 阿里支付 -->
+        <dependency>
+            <groupId>com.alipay.sdk</groupId>
+            <artifactId>alipay-sdk-java</artifactId>
+            <exclusions>
+                <exclusion>
+                    <groupId>commons-logging</groupId>
+                    <artifactId>commons-logging</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>com.anji-plus</groupId>
+            <artifactId>spring-boot-starter-captcha</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <version>1.18.30</version>
+            <scope>provided</scope>
+        </dependency>
+    </dependencies>
+</project>
